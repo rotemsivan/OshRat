@@ -404,4 +404,27 @@ struct PaymentPrefillTests {
         )
         #expect(firstVisit.category?.name == "כלכלת בית")
     }
+
+    // MARK: - The number amount field
+
+    /// Shortcuts delivers a payment that came without an amount as 0, and a
+    /// Double's binary noise must not reach the ledger.
+    @Test func theNumberFieldReadsAsCentsAndTreatsZeroAsMissing() {
+        #expect(PaymentPrefill.amount(fromNumber: 42.9) == Decimal(string: "42.90"))
+        #expect(PaymentPrefill.amount(fromNumber: 1234.5) == Decimal(string: "1234.5"))
+        #expect(PaymentPrefill.amount(fromNumber: 0.1 + 0.2) == Decimal(string: "0.3"))
+        #expect(PaymentPrefill.amount(fromNumber: 0) == nil)
+        #expect(PaymentPrefill.amount(fromNumber: nil) == nil)
+        #expect(PaymentPrefill.amount(fromNumber: -5) == nil)
+        #expect(PaymentPrefill.amount(fromNumber: .nan) == nil)
+    }
+
+    /// A payment queued before the flag existed still decodes.
+    @Test func aPaymentStoredBeforeTheLegacyFlagDecodes() throws {
+        var old = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(PaymentPrefill(amount: 5))) as? [String: Any])
+        old["usedLegacyAmountField"] = nil
+        let decoded = try JSONDecoder().decode(PaymentPrefill.self, from: JSONSerialization.data(withJSONObject: old))
+        #expect(decoded.usedLegacyAmountField == nil)
+        #expect(decoded.amount == 5)
+    }
 }

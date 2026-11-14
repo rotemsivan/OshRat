@@ -29,6 +29,11 @@ struct PaymentPrefill: Identifiable, Equatable, Codable {
     /// shown in the sheet when a field came through empty, so a setup
     /// problem can be seen rather than guessed at.
     var rawAmount: String? = nil
+    /// True when the amount came through the action's old *text* field
+    /// rather than the number one — an automation that should be re-tied,
+    /// since the text field is the one that can crash Shortcuts (see
+    /// `LogPaymentIntent.amountValue`). Optional, so older payments decode.
+    var usedLegacyAmountField: Bool? = nil
     var receivedAt: Date = .now
     /// Set when the user skipped it ("דילוג"): it waits, parked, until they
     /// come back for it from the transactions list, instead of coming up by
@@ -97,6 +102,15 @@ struct PaymentPrefill: Identifiable, Equatable, Codable {
     }
 
     // MARK: - Reading the amount
+
+    /// The amount out of the action's number field. `nil` for a missing,
+    /// zero or non-finite number: Shortcuts hands over 0 for a payment that
+    /// came without an amount. Rounded to cents on the way, so 42.9 doesn't
+    /// become 42.89999… — a `Double` is only how Shortcuts delivers it.
+    static func amount(fromNumber number: Double?) -> Decimal? {
+        guard let number, number.isFinite, number > 0 else { return nil }
+        return Decimal(string: String(format: "%.2f", number), locale: Locale(identifier: "en_US_POSIX"))
+    }
 
     /// The amount and currency out of whatever text the shortcut passed.
     ///

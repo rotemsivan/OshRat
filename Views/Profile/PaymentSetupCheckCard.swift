@@ -216,6 +216,11 @@ struct PaymentSetupCheckCard: View {
             if !payment.arrived(.card) {
                 lines.append("הכרטיס לא הגיע — זה לא חובה, הוא רק עוזר לבחור את החשבון (שלב 6).")
             }
+            if payment.usedLegacyAmountField == true {
+                // The old text field still delivers, but it is the one that
+                // makes Shortcuts fail on a payment with no amount.
+                lines.append("הסכום מגיע דרך השדה הישן, שגורם לקיצורים להיכשל בתשלום שמגיע בלי סכום (למשל תחבורה ציבורית). באוטומציה, חברו את השדה **סכום** ל־Amount, ואז פתחו את החץ שבפעולה ונקו את **סכום (שדה ישן)**.")
+            }
             return lines
         }
     }

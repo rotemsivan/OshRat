@@ -35,10 +35,32 @@ struct LogPaymentIntent: AppIntent {
         "שומר את התשלום — הסכום, בית העסק והכרטיס — ומציג התראה. הקשה עליה פותחת את עכבר עו״ש עם תנועה חדשה שמולאה מהתשלום."
     )
 
-    /// Text, not `IntentCurrencyAmount`: the Wallet trigger's amount comes
-    /// through as formatted text ("‏42.90 ‏₪"), which a typed currency
-    /// parameter silently dropped. `PaymentPrefill.parseAmount` reads it.
+    /// The amount, as a **number**. This is the field the setup guide ties
+    /// to the payment's Amount.
+    ///
+    /// It replaces the text field below because of a crash in Shortcuts
+    /// itself (iOS 26.7): some payments reach the automation with no amount
+    /// (a transit tap, a pump that authorises before it knows the sum), and
+    /// turning *that* into text makes Shortcuts' background runner abort
+    /// before this action is ever called — a generic error, the payment
+    /// lost. Its number conversion has no such hole (a missing amount is 0,
+    /// which `PaymentPrefill.amount(fromNumber:)` reads as "none"). Read off
+    /// the phone's crash reports and ContentKit's
+    /// `WFCurrencyAmountContentItem` coercions; nothing here can catch it,
+    /// only avoid asking for text. The price: a number carries no currency,
+    /// so the sheet falls back to the account's.
     @Parameter(title: "סכום")
+    var amountValue: Double?
+
+    /// The original amount field — text, e.g. "‏42.90 ‏₪", read by
+    /// `PaymentPrefill.parseAmount`. **Kept under its old name** so
+    /// automations built before the number field keep delivering (retyping
+    /// it would have emptied the field in every one of them), but it sits
+    /// behind the action's expand arrow now and new setups never touch it.
+    /// A payment that arrives through it is flagged
+    /// (`usedLegacyAmountField`) so the setup check can ask the user to move
+    /// over.
+    @Parameter(title: "סכום (שדה ישן)")
     var amount: String?
 
     @Parameter(title: "בית עסק")
@@ -49,19 +71,26 @@ struct LogPaymentIntent: AppIntent {
 
     /// All three fields on the action's face. The card used to sit behind the
     /// action's expand arrow, which in the automation editor was easy to miss.
+    /// Only the legacy text amount is behind it.
     static var parameterSummary: some ParameterSummary {
-        Summary("רישום תשלום של \(\.$amount) ב\(\.$merchant) בכרטיס \(\.$card)")
+        Summary("רישום תשלום של \(\.$amountValue) ב\(\.$merchant) בכרטיס \(\.$card)") {
+            \.$amount
+        }
     }
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        let parsed = PaymentPrefill.parseAmount(amount)
+        // The number field wins; the text one is read only when the number
+        // brought nothing (an automation from before the number field).
+        let number = PaymentPrefill.amount(fromNumber: amountValue)
+        let parsed = number == nil ? PaymentPrefill.parseAmount(amount) : nil
         let payment = PaymentPrefill(
-            amount: parsed?.amount,
+            amount: number ?? parsed?.amount,
             currencyCode: parsed?.currencyCode,
             merchant: merchant,
             cardName: card,
-            rawAmount: amount
+            rawAmount: number != nil ? amountValue.map { String($0) } : amount,
+            usedLegacyAmountField: parsed != nil ? true : nil
         )
         // Without the shared container the app would never see a payment
         // saved here (the extension's own defaults are private to it).
