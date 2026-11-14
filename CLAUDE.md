@@ -264,7 +264,7 @@ Device-level preferences (sounds, the Apple Pay suggestion's opt-out) live in `U
 
 ## Distribution
 
-On the **App Store** since 1.0 (build 4, ~2026-10-02). **1.1 (build 5) is live** — it shipped with the dev display name "עכבר עו״ש פיתוח" under the icon (see the bundle-ID bullet). **1.1.1 (build 6)** fixes only that and is **waiting for review** (submitted 2026-10-10, expedited review requested). Each App Store build is tagged `vX.Y.Z` (annotated, "vX.Y.Z (build N) — …") on the commit it was archived from. A released version takes no new builds, so the next one needs a higher `MARKETING_VERSION`; build numbers only climb. Bump both on the app, widget and intents targets together, and check the archive's name in Organizer before uploading.
+On the **App Store** since 1.0 (build 4, ~2026-10-02). **1.1 (build 5) is live** — it shipped with the dev display name "עכבר עו״ש פיתוח" under the icon (see the bundle-ID bullet). **1.1.1 (build 6)** fixes only that and is **waiting for review** (submitted 2026-10-10, expedited review requested). The repo is now at **1.2 (build 7)** — the Excel/CSV export, the Apple Pay amount fix (the number field) and the redrawn setup video — not yet archived or submitted. Each App Store build is tagged `vX.Y.Z` (annotated, "vX.Y.Z (build N) — …") on the commit it was archived from. A released version takes no new builds, so the next one needs a higher `MARKETING_VERSION`; build numbers only climb. Bump both on the app, widget and intents targets together, and check the archive's name in Organizer before uploading.
 
 ## Current status
 
