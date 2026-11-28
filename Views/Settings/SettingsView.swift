@@ -190,11 +190,14 @@ private struct SettingsForm: View {
                 ApplePaySetupView()
             } label: {
                 // The live check's verdict, so a broken automation shows here
-                // without the user going looking for it.
-                LabeledContent {
-                    applePayStatus
-                } label: {
+                // without the user going looking for it. A plain HStack, not
+                // `LabeledContent` with a `Label` as its value: on iOS 27 that
+                // pair laid the row out several times its height, with the
+                // chevron floating in an empty block.
+                HStack(spacing: Theme.Spacing.sm) {
                     Label("הוראות הגדרה", systemImage: "list.number")
+                    Spacer(minLength: Theme.Spacing.sm)
+                    applePayStatus
                 }
             }
             Link(destination: URL(string: "shortcuts://")!) {
@@ -212,24 +215,31 @@ private struct SettingsForm: View {
     /// nothing until one has.
     @ViewBuilder
     private var applePayStatus: some View {
-        switch IncomingPaymentRouter.shared.lastReceived?.setupVerdict {
+        let last = IncomingPaymentRouter.shared.lastReceived
+        switch last?.setupVerdict {
         // Colour on the icon only: green and orange text would fall below
-        // 4.5:1 on the row's background.
+        // 4.5:1 on the row's background. A working setup that still has the
+        // old amount field tied needs fixing too — that binding is what
+        // makes Shortcuts abort on a payment with no amount.
+        case .working where last?.usedLegacyAmountField == true:
+            statusBadge("דורש תיקון", symbol: "exclamationmark.triangle.fill", tint: Theme.Colors.wants)
         case .working:
-            Label {
-                Text("פועל")
-            } icon: {
-                Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.Colors.income)
-            }
+            statusBadge("פועל", symbol: "checkmark.circle.fill", tint: Theme.Colors.income)
         case .missing, .empty:
-            Label {
-                Text("דורש תיקון")
-            } icon: {
-                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.Colors.wants)
-            }
+            statusBadge("דורש תיקון", symbol: "exclamationmark.triangle.fill", tint: Theme.Colors.wants)
         case nil:
             EmptyView()
         }
+    }
+
+    /// A secondary-grey verdict with a coloured icon, one line.
+    private func statusBadge(_ text: LocalizedStringKey, symbol: String, tint: Color) -> some View {
+        HStack(spacing: Theme.Spacing.xxs) {
+            Image(systemName: symbol).foregroundStyle(tint)
+            Text(text).foregroundStyle(Theme.Colors.textSecondary)
+        }
+        .lineLimit(1)
+        .fixedSize()
     }
 
     private var feedbackSection: some View {

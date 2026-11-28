@@ -87,21 +87,31 @@ struct ApplePaySetupView: View {
         .cardStyle()
     }
 
-    /// In the Shortcuts app's own order. The English names in brackets are
-    /// what a phone set to English shows; their spaces are no-break, so a
-    /// name like "Run Immediately" never splits across lines in the RTL text.
-    /// Step 4 matters: the list after "Next" also offers existing shortcuts,
-    /// and the action only gets fields to connect when it's added to a new
-    /// one — which opens straight onto the action search, so picking it is
-    /// part of the same step.
-    private static let stepTexts: [LocalizedStringKey] = [
-        "פתחו את **קיצורים** ועברו ללשונית **אוטומציה**.",
-        "הקישו **+** ובחרו **ארנק** (Wallet).",
-        "תחת **כשאני מקיש/ה** (When\u{00A0}I\u{00A0}tap) בחרו את הכרטיסים, סמנו **הפעלה מיידית** (Run\u{00A0}Immediately) והקישו **הבא** (Next).",
-        "בחרו **קיצור חדש** (New\u{00A0}Shortcut). במסך הפעולות שנפתח, חפשו **רישום תשלום** והקישו עליה.",
-        "בפעולה, הקישו על המילה **סכום** ובחרו **קלט קיצור** (Shortcut\u{00A0}Input). הקישו על **קלט קיצור** שנכנס ובחרו **סכום** (Amount).",
-        "עשו אותו דבר ב**בית עסק** (בחרו Merchant) וב**כרטיס** (בחרו Card\u{00A0}or\u{00A0}Pass). הכרטיס לא חובה — הוא רק עוזר לבחור את החשבון.",
-        "הקישו **סיום** (Done).",
+    /// In the Shortcuts app's own order, as it is on **iOS 27**, where an
+    /// automation is a shortcut whose first block is its trigger ("When …
+    /// is tapped"), the payment reaches the actions as the **Transaction**
+    /// variable, actions are added from the search bar at the bottom of the
+    /// editor, and "run without asking" moved from the old Run Immediately
+    /// choice to ⓘ → Privacy → Allow Running When Locked (Apple's Shortcuts
+    /// guide, "Add automations"). The English names in brackets are what a
+    /// phone set to English shows; their spaces are no-break, so a name like
+    /// "Allow Running When Locked" never splits across lines in the RTL text.
+    ///
+    /// Step 6 also has the user empty the legacy text amount behind the
+    /// action's arrow: an automation built before 1.2 still has the payment's
+    /// Amount tied there, and that binding is what crashes Shortcuts on a
+    /// payment with no amount (see `LogPaymentIntent.amount`).
+    ///
+    /// `PaymentSetupCheckCard` cites 3 (running when locked), 5 (the amount)
+    /// and 6 (merchant and card) by number.
+    static let stepTexts: [LocalizedStringKey] = [
+        "פתחו את **קיצורים**, הקישו על החץ חזרה ובחרו **אוטומציה** (Automation).",
+        "הקישו **+** ובחרו **ארנק** (Wallet). נפתח קיצור חדש, ובראשו השורה **When\u{00A0}…\u{00A0}is\u{00A0}tapped**.",
+        "הקישו על הכרטיסים שבשורה ובחרו את שלכם, או **Any\u{00A0}Card**. אחר כך הקישו **ⓘ** בסרגל התחתון ← **פרטיות** (Privacy) והפעילו **הפעלה כשהמכשיר נעול** (Allow\u{00A0}Running\u{00A0}When\u{00A0}Locked).",
+        "בשורת החיפוש שבתחתית המסך חפשו **רישום תשלום** והקישו עליה.",
+        "בפעולה, הקישו על המילה **סכום** ובחרו את המשתנה **עסקה** (Transaction). הקישו על **עסקה** שנכנס ובחרו **סכום** (Amount).",
+        "עשו אותו דבר ב**בית עסק** (בחרו Merchant) וב**כרטיס** (בחרו Card\u{00A0}or\u{00A0}Pass). אם הגדרתם בעבר, פתחו את החץ שבפעולה וודאו ש**סכום (שדה ישן)** ריק.",
+        "הקישו על החץ חזרה — הקיצור נשמר מעצמו.",
         "חזרו לכאן, הקישו **התחלת בדיקה** למטה ושלמו פעם אחת בארנק. הבדיקה תראה מה הגיע, ואם משהו חסר — איזה שלב לתקן."
     ]
 

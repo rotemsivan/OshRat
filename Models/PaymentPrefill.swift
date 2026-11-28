@@ -29,10 +29,11 @@ struct PaymentPrefill: Identifiable, Equatable, Codable {
     /// shown in the sheet when a field came through empty, so a setup
     /// problem can be seen rather than guessed at.
     var rawAmount: String? = nil
-    /// True when the amount came through the action's old *text* field
-    /// rather than the number one — an automation that should be re-tied,
-    /// since the text field is the one that can crash Shortcuts (see
-    /// `LogPaymentIntent.amountValue`). Optional, so older payments decode.
+    /// True when the action's old *text* amount field brought anything —
+    /// with or without the number field tied too. Either way that binding is
+    /// the one that can crash Shortcuts (see `LogPaymentIntent.amountValue`),
+    /// so the setup check asks the user to empty it. Optional, so older
+    /// payments decode.
     var usedLegacyAmountField: Bool? = nil
     var receivedAt: Date = .now
     /// Set when the user skipped it ("דילוג"): it waits, parked, until they

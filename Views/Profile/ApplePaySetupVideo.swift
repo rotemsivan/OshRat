@@ -30,7 +30,7 @@ struct ApplePaySetupVideo: View {
 
     /// Seconds into either video where each step begins. Both cuts share one
     /// timeline, so switching language keeps the place.
-    static let stepStarts: [Double] = [0, 5.33, 8.27, 15.67, 23.2, 28.7, 37.47, 41.0]
+    static let stepStarts: [Double] = [0, 6.6, 10.87, 22.33, 27.53, 33.03, 41.8, 45.33]
 
     @AppStorage("applePaySetupVideoLanguage") private var language: PhoneLanguage = .deviceDefault
     @Environment(\.accessibilityReduceMotion) private var reduceMotion

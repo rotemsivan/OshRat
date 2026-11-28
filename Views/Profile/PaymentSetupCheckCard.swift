@@ -100,7 +100,7 @@ struct PaymentSetupCheckCard: View {
                 .font(Theme.Typography.bodySmall)
                 .foregroundStyle(Theme.Colors.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
-            Text("שילמתם ושום דבר לא הגיע? בדקו שבשלב 3 סומן **הפעלה מיידית**, ושהאוטומציה פעילה ברשימה באפליקציית קיצורים.")
+            Text("שילמתם ושום דבר לא הגיע? בדקו שבשלב 3 הופעלה **הפעלה כשהמכשיר נעול**, ושהאוטומציה פעילה ברשימת האוטומציות באפליקציית קיצורים.")
                 .font(Theme.Typography.caption)
                 .foregroundStyle(Theme.Colors.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -189,22 +189,22 @@ struct PaymentSetupCheckCard: View {
     }
 
     /// What to do about it, pointing at the guide's numbered steps
-    /// (`ApplePaySetupView.stepTexts`: 3 is "Run Immediately", 5 the amount,
+    /// (`ApplePaySetupView.stepTexts`: 3 is "Allow Running When Locked", 5 the amount,
     /// 6 the merchant and card — keep these in step if the guide changes).
     private func advice(for payment: PaymentPrefill) -> [LocalizedStringKey] {
         switch payment.setupVerdict {
         case .empty:
-            return ["האוטומציה רצה, אבל אף שדה בפעולה **רישום תשלום** לא מחובר לתשלום. חזרו לשלב 5 וחברו כל שדה לפרט שלו בקלט הקיצור."]
+            return ["האוטומציה רצה, אבל אף שדה בפעולה **רישום תשלום** לא מחובר לתשלום. חזרו לשלב 5 וחברו כל שדה לפרט שלו במשתנה **עסקה** (Transaction)."]
         case .missing(let fields):
             return fields.compactMap { field -> LocalizedStringKey? in
                 switch field {
                 case .amount:
                     if let raw = payment.rawAmount?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty {
                         // Text arrived but isn't a number: almost always the
-                        // field tied to the whole Shortcut Input.
-                        return "בשדה הסכום הגיע ״\(raw)״, שאינו סכום. בשלב 5, הקישו על **קלט קיצור** שבשדה **סכום** ובחרו **סכום** (Amount)."
+                        // field tied to the whole Transaction variable.
+                        return "בשדה הסכום הגיע ״\(raw)״, שאינו סכום. בשלב 5, הקישו על **עסקה** שבשדה **סכום** ובחרו **סכום** (Amount)."
                     }
-                    return "הסכום לא הגיע. בשלב 5, ודאו שבשדה **סכום** מופיע **קלט קיצור** ושנבחר בו **סכום** (Amount)."
+                    return "הסכום לא הגיע. בשלב 5, ודאו שבשדה **סכום** מופיע המשתנה **עסקה** ושנבחר בו **סכום** (Amount)."
                 case .merchant:
                     return "בית העסק לא הגיע. בשלב 6, ודאו שבשדה **בית עסק** נבחר **בית עסק** (Merchant). יש חברות אשראי שלא שולחות אותו — אז פשוט משלימים ברישום."
                 case .card:
@@ -217,9 +217,10 @@ struct PaymentSetupCheckCard: View {
                 lines.append("הכרטיס לא הגיע — זה לא חובה, הוא רק עוזר לבחור את החשבון (שלב 6).")
             }
             if payment.usedLegacyAmountField == true {
-                // The old text field still delivers, but it is the one that
-                // makes Shortcuts fail on a payment with no amount.
-                lines.append("הסכום מגיע דרך השדה הישן, שגורם לקיצורים להיכשל בתשלום שמגיע בלי סכום (למשל תחבורה ציבורית). באוטומציה, חברו את השדה **סכום** ל־Amount, ואז פתחו את החץ שבפעולה ונקו את **סכום (שדה ישן)**.")
+                // Something is still tied to the old text field — the binding
+                // that makes Shortcuts abort on a payment with no amount,
+                // even when the number field is tied too.
+                lines.append("השדה הישן **סכום (שדה ישן)** עדיין מחובר באוטומציה, וזה מה שגורם לקיצורים להיכשל בתשלום שמגיע בלי סכום. באוטומציה, ודאו שהשדה **סכום** מחובר ל־Amount, ואז פתחו את החץ שבפעולה ונקו את **סכום (שדה ישן)**.")
             }
             return lines
         }

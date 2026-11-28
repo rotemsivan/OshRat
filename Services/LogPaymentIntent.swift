@@ -57,9 +57,9 @@ struct LogPaymentIntent: AppIntent {
     /// automations built before the number field keep delivering (retyping
     /// it would have emptied the field in every one of them), but it sits
     /// behind the action's expand arrow now and new setups never touch it.
-    /// A payment that arrives through it is flagged
-    /// (`usedLegacyAmountField`) so the setup check can ask the user to move
-    /// over.
+    /// A payment that arrives with anything in it is flagged
+    /// (`usedLegacyAmountField`) so the setup check can ask the user to empty
+    /// it — the number field alone is the safe setup.
     @Parameter(title: "סכום (שדה ישן)")
     var amount: String?
 
@@ -78,6 +78,10 @@ struct LogPaymentIntent: AppIntent {
         }
     }
 
+    private static func hasText(_ text: String?) -> Bool {
+        !(text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     @MainActor
     func perform() async throws -> some IntentResult {
         // The number field wins; the text one is read only when the number
@@ -90,7 +94,12 @@ struct LogPaymentIntent: AppIntent {
             merchant: merchant,
             cardName: card,
             rawAmount: number != nil ? amountValue.map { String($0) } : amount,
-            usedLegacyAmountField: parsed != nil ? true : nil
+            // Flagged whenever the old text field brought anything, even
+            // when the number field won: a binding left in it is what crashes
+            // Shortcuts on a payment with no amount, so the check card has
+            // to say "empty it" even for an automation that also ties the
+            // number field (seen on iOS 27.2.1 — see CLAUDE.md).
+            usedLegacyAmountField: Self.hasText(amount) ? true : nil
         )
         // Without the shared container the app would never see a payment
         // saved here (the extension's own defaults are private to it).
