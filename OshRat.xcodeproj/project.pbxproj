@@ -7,6 +7,14 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		5EWNSHEET0010000000000B1 /* WhatsNewSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EWNSHEET0010000000000F1 /* WhatsNewSheet.swift */; };
+		5ESHARECRD010000000000B1 /* ShareCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5ESHARECRD010000000000F1 /* ShareCard.swift */; };
+		5EREVPRMPT010000000000B1 /* ReviewPromptPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EREVPRMPT010000000000F1 /* ReviewPromptPolicy.swift */; };
+		5EREVPRMPT010000000000C1 /* ReviewPromptPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EREVPRMPT010000000000F1 /* ReviewPromptPolicy.swift */; };
+		5EREVPRMPT010000000000C2 /* ReviewPromptPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EREVPRMPT010000000000F1 /* ReviewPromptPolicy.swift */; };
+		5EWHATSNEW010000000000B1 /* WhatsNew.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EWHATSNEW010000000000F1 /* WhatsNew.swift */; };
+		5EWHATSNEW010000000000C1 /* WhatsNew.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EWHATSNEW010000000000F1 /* WhatsNew.swift */; };
+		5EWHATSNEW010000000000C2 /* WhatsNew.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EWHATSNEW010000000000F1 /* WhatsNew.swift */; };
 		5E0A2E862FE04B62004441B5 /* BudgetEditorSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E0A2E852FE04B62004441B5 /* BudgetEditorSheet.swift */; };
 		5E13B18B2FD5ADF900C87118 /* Heebo-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 5E13B1882FD5ADF900C87118 /* Heebo-SemiBold.ttf */; };
 		5E13B18F2FD5ADF900C87118 /* Heebo-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 5E13B1872FD5ADF900C87118 /* Heebo-Regular.ttf */; };
@@ -297,6 +305,10 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		5EWNSHEET0010000000000F1 /* WhatsNewSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WhatsNewSheet.swift; sourceTree = "<group>"; };
+		5ESHARECRD010000000000F1 /* ShareCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareCard.swift; sourceTree = "<group>"; };
+		5EREVPRMPT010000000000F1 /* ReviewPromptPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewPromptPolicy.swift; sourceTree = "<group>"; };
+		5EWHATSNEW010000000000F1 /* WhatsNew.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WhatsNew.swift; sourceTree = "<group>"; };
 		5E0A2E852FE04B62004441B5 /* BudgetEditorSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BudgetEditorSheet.swift; sourceTree = "<group>"; };
 		5E13B1812FD5ADF900C87118 /* Heebo-Black.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Heebo-Black.ttf"; sourceTree = "<group>"; };
 		5E13B1822FD5ADF900C87118 /* Heebo-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Heebo-Bold.ttf"; sourceTree = "<group>"; };
@@ -564,6 +576,14 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		5EWNGROUP0000000000000A1 /* WhatsNew */ = {
+			isa = PBXGroup;
+			children = (
+				5EWNSHEET0010000000000F1 /* WhatsNewSheet.swift */,
+			);
+			path = WhatsNew;
+			sourceTree = "<group>";
+		};
 		5E17150100000000000000D3 /* RecentlyDeleted */ = {
 			isa = PBXGroup;
 			children = (
@@ -601,6 +621,7 @@
 				5EWARDGR00000000000000A1 /* Avatar */,
 				5EWARDGR00000000000000A2 /* Wardrobe */,
 				5EPRF00000000000000000A1 /* Profile */,
+				5EWNGROUP0000000000000A1 /* WhatsNew */,
 				5ECATGR100000000000000A1 /* Categories */,
 				5EADM00000000000000000A1 /* Admin */,
 			);
@@ -685,6 +706,8 @@
 				5EFACE0100000000000000F1 /* TransactionAttachment.swift */,
 				5E31E54A2FD16B6D00FF83C8 /* UserProfile.swift */,
 				5EGAM00100000000000000F1 /* XPRules.swift */,
+				5EREVPRMPT010000000000F1 /* ReviewPromptPolicy.swift */,
+				5EWHATSNEW010000000000F1 /* WhatsNew.swift */,
 				5EACHV0100000000000000F1 /* Achievement.swift */,
 				5ECELB0100000000000000F1 /* Celebration.swift */,
 				5EBREM0100000000000000F1 /* BudgetReminder.swift */,
@@ -872,6 +895,7 @@
 				5EPAY00400000000000000F1 /* ApplePaySetupView.swift */,
 				5EPAYVID01000000000000F1 /* ApplePaySetupVideo.swift */,
 				5EPRF00100000000000000F1 /* ProfileView.swift */,
+				5ESHARECRD010000000000F1 /* ShareCard.swift */,
 				5ERECCRD01000000000000F1 /* RecordsCard.swift */,
 				5EPAYROW01000000000000F1 /* PaymentNotificationsRow.swift */,
 				5ESETCHK01000000000000F1 /* PaymentSetupCheckCard.swift */,
@@ -1258,6 +1282,10 @@
 				5EADM00200000000000000B1 /* DemoScenarioBlueprints.swift in Sources */,
 				5EADM00300000000000000B1 /* AdminPanelView.swift in Sources */,
 				5EGAM00100000000000000B1 /* XPRules.swift in Sources */,
+				5EWNSHEET0010000000000B1 /* WhatsNewSheet.swift in Sources */,
+				5ESHARECRD010000000000B1 /* ShareCard.swift in Sources */,
+				5EREVPRMPT010000000000B1 /* ReviewPromptPolicy.swift in Sources */,
+				5EWHATSNEW010000000000B1 /* WhatsNew.swift in Sources */,
 				5EACHV0100000000000000B1 /* Achievement.swift in Sources */,
 				5ECELB0100000000000000B1 /* Celebration.swift in Sources */,
 				5EWARD0100000000000000B1 /* WardrobeItem.swift in Sources */,
@@ -1323,6 +1351,8 @@
 				5EMFLOWS01000000000000C1 /* MoneyFlowSeries.swift in Sources */,
 				5EINS00200000000000000C1 /* CategoryBudgetBreakdown.swift in Sources */,
 				5EGAM00100000000000000C1 /* XPRules.swift in Sources */,
+				5EREVPRMPT010000000000C1 /* ReviewPromptPolicy.swift in Sources */,
+				5EWHATSNEW010000000000C1 /* WhatsNew.swift in Sources */,
 				5EACHV0100000000000000C1 /* Achievement.swift in Sources */,
 				5ECELB0100000000000000C1 /* Celebration.swift in Sources */,
 				5EWARD0100000000000000C1 /* WardrobeItem.swift in Sources */,
@@ -1361,6 +1391,8 @@
 				5EMFLOWS01000000000000C2 /* MoneyFlowSeries.swift in Sources */,
 				5EINS00200000000000000C2 /* CategoryBudgetBreakdown.swift in Sources */,
 				5EGAM00100000000000000C2 /* XPRules.swift in Sources */,
+				5EREVPRMPT010000000000C2 /* ReviewPromptPolicy.swift in Sources */,
+				5EWHATSNEW010000000000C2 /* WhatsNew.swift in Sources */,
 				5EACHV0100000000000000C2 /* Achievement.swift in Sources */,
 				5ECELB0100000000000000C2 /* Celebration.swift in Sources */,
 				5EWARD0100000000000000C2 /* WardrobeItem.swift in Sources */,
@@ -1436,6 +1468,7 @@
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.finance";
 				INFOPLIST_KEY_NSCameraUsageDescription = "כדי לצלם קבלות וחשבוניות ולצרף אותן לתנועות שלך. התמונות נשמרות במכשיר ובחשבון iCloud שלך.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "כדי לשמור את כרטיס השיתוף של העכבר שלך בתמונות.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -1477,6 +1510,7 @@
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.finance";
 				INFOPLIST_KEY_NSCameraUsageDescription = "כדי לצלם קבלות וחשבוניות ולצרף אותן לתנועות שלך. התמונות נשמרות במכשיר ובחשבון iCloud שלך.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "כדי לשמור את כרטיס השיתוף של העכבר שלך בתמונות.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;

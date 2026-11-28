@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import StoreKit
 
 /// The dashboard.
 ///
@@ -124,6 +125,11 @@ struct HomeView: View {
     @State private var budgetLogRequest: BudgetLogRequest?
     /// XP earned and not yet shown — see the `totalXP` watcher in `body`.
     @State private var xpGain: XPGain?
+    /// This version's "מה חדש" sheet, raised once after an update.
+    @State private var whatsNewRelease: WhatsNewRelease?
+    /// The App Store rating prompt, asked for after a level-up (see
+    /// `askForReviewIfDue`).
+    @Environment(\.requestReview) private var requestReview
     /// The level badge's measured height, so the greeting can keep its text
     /// clear of it at the accessibility sizes (see `badgeClearance`).
     @State private var levelBadgeHeight: CGFloat = 0
@@ -260,7 +266,12 @@ struct HomeView: View {
                         // An achievement's toast leads to the shelf it now sits on.
                         onOpenAchievements: { selectedTab = .profile },
                         onOpenWardrobe: { openWardrobe(from: .toast) },
-                        onDismiss: { ProgressService.dismissCelebration(celebration, in: modelContext) }
+                        onDismiss: {
+                            ProgressService.dismissCelebration(celebration, in: modelContext)
+                            if case .levelUp(let level) = celebration {
+                                askForReviewIfDue(afterReaching: level)
+                            }
+                        }
                     )
                 } else if let notice = noticeCenter.next {
                     // A notification that arrived while the app was open.
@@ -463,6 +474,32 @@ struct HomeView: View {
             guard !isBlockingPayment else { return }
             linkRouter.isNewTransactionPending = false
             isAddingTransaction = true
+        }
+        // "מה חדש" after an update — once, and only into a clear screen: a
+        // waiting payment or the widget's link came first (the user opened
+        // the app to *do* something), and a second presentation while one is
+        // up is silently dropped. The gate re-fires as the way clears.
+        .task(id: WhatsNewGate(isBlocked: isBlockingWhatsNew)) {
+            guard !isBlockingWhatsNew, whatsNewRelease == nil else { return }
+            let lastSeen = UserDefaults.standard.string(forKey: WhatsNew.lastSeenKey)
+            guard let release = WhatsNew.releaseToShow(lastSeen: lastSeen, current: WhatsNew.currentVersion) else {
+                // Nothing to say for this version (a fix-only release): it
+                // still counts as seen, so the next one compares against it.
+                WhatsNew.markSeen()
+                return
+            }
+            // A beat for the dashboard to land before a sheet covers it, and
+            // for anything presented from deeper in the tree to show itself.
+            try? await Task.sleep(for: .seconds(1))
+            while ModalPresentation.isActive {
+                try? await Task.sleep(for: .milliseconds(500))
+                if Task.isCancelled { return }
+            }
+            guard !Task.isCancelled, !isBlockingWhatsNew else { return }
+            whatsNewRelease = release
+        }
+        .sheet(item: $whatsNewRelease, onDismiss: { WhatsNew.markSeen() }) { release in
+            WhatsNewSheet(release: release)
         }
         // Refresh once per dashboard appearance. The service itself
         // gates on cache freshness, so this is cheap when the cache
@@ -854,7 +891,8 @@ struct HomeView: View {
     /// Whether any sheet or alert presented from this view is up — every
     /// place a level-up can be earned is one of these, or a task of this view.
     private var isPresentingModal: Bool {
-        isAddingTransaction
+        whatsNewRelease != nil
+            || isAddingTransaction
             || paymentRequest != nil
             || budgetLogRequest != nil
             || isEditingBudget
@@ -866,6 +904,34 @@ struct HomeView: View {
             || depositAwaitingPayout != nil
             || autoPaidDeposit != nil
             || overrunAlertPresented
+    }
+
+    /// What holds the "מה חדש" sheet back: anything up, or a payment or link
+    /// the user opened the app for.
+    private var isBlockingWhatsNew: Bool {
+        isPresentingModal || paymentRouter.pending != nil || linkRouter.isNewTransactionPending
+    }
+
+    // MARK: - App Store rating
+
+    /// Asks iOS for the rating prompt after a level-up toast, when
+    /// `ReviewPromptPolicy` allows it — a moment the user has just been
+    /// rewarded, never in the middle of a task.
+    ///
+    /// Waits a beat after the toast has gone, then backs off if anything else
+    /// has come up meanwhile: a sheet, another toast in the queue (a patch
+    /// unlocked by the same entry), or points still filling. Skipping isn't
+    /// recorded, so the next level-up can ask instead.
+    private func askForReviewIfDue(afterReaching level: Int) {
+        guard ReviewPromptPolicy.shouldAsk(level: level) else { return }
+        Task {
+            try? await Task.sleep(for: .seconds(0.8))
+            guard !isPresentingModal, !ModalPresentation.isActive,
+                  xpGain == nil, progressRows.first?.nextCelebration == nil
+            else { return }
+            ReviewPromptPolicy.recordAsk()
+            requestReview()
+        }
     }
 
     // MARK: - Deposit maturity
@@ -1170,6 +1236,10 @@ private struct PaymentGate: Equatable {
 }
 
 /// Same idea for the widget's new-transaction link.
+private struct WhatsNewGate: Equatable {
+    let isBlocked: Bool
+}
+
 private struct LinkGate: Equatable {
     let isPending: Bool
     let isBlocked: Bool

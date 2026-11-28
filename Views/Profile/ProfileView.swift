@@ -38,6 +38,8 @@ struct ProfileView: View {
     @Query(sort: \FXRateSnapshot.fetchedAt, order: .reverse)
     private var fxSnapshots: [FXRateSnapshot]
 
+    @State private var isSharingCard = false
+
     var body: some View {
         ScrollView {
             VStack(spacing: Theme.Spacing.lg) {
@@ -80,6 +82,18 @@ struct ProfileView: View {
                     Label("הגדרות", systemImage: "gearshape")
                 }
             }
+            // The rat and its level as an image to post — game data only,
+            // never money (see `ShareCardContent`).
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    isSharingCard = true
+                } label: {
+                    Label("שיתוף העכבר", systemImage: "square.and.arrow.up")
+                }
+            }
+        }
+        .sheet(isPresented: $isSharingCard) {
+            ShareCardSheet()
         }
     }
 

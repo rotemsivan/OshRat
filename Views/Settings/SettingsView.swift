@@ -42,6 +42,7 @@ private struct SettingsForm: View {
 
     @State private var isShowingRecentlyDeleted = false
     @State private var fxRefresh: FXRefreshState = .idle
+    @State private var whatsNewRelease: WhatsNewRelease?
     /// Whether the device is signed into iCloud — `nil` while it's asked.
     @State private var cloudStatus: CloudAccountService.Status?
     /// The name as the screen opened with it — put back if the user leaves
@@ -343,6 +344,18 @@ private struct SettingsForm: View {
     private var aboutSection: some View {
         Section {
             LabeledContent("גרסה", value: Self.versionText)
+            // The notes shown once after the update, for anyone who closed
+            // them too fast. Absent for a version with no notes.
+            if let release = WhatsNew.release(for: WhatsNew.currentVersion) {
+                Button {
+                    whatsNewRelease = release
+                } label: {
+                    Label("מה חדש", systemImage: "sparkles")
+                }
+                .sheet(item: $whatsNewRelease) { release in
+                    WhatsNewSheet(release: release)
+                }
+            }
         } header: {
             Text("אודות")
         }

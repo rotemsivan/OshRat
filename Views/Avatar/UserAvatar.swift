@@ -168,8 +168,13 @@ struct UserAvatar: View {
     /// and then the rat quietly takes the item off rather than wearing
     /// something the wardrobe shows as locked.
     private var equipped: [WardrobeSlot: String] {
-        guard let config = configs.first else { return [:] }
-        let level = progressRows.first?.level ?? 1
+        Self.visibleEquipment(config: configs.first, level: progressRows.first?.level ?? 1)
+    }
+
+    /// The same rule for a caller with no store in its environment — the
+    /// share card is drawn by `ImageRenderer`, which can't run a `@Query`.
+    static func visibleEquipment(config: MascotConfig?, level: Int) -> [WardrobeSlot: String] {
+        guard let config else { return [:] }
         var result: [WardrobeSlot: String] = [:]
         for slot in WardrobeSlot.allCases {
             if let id = config.equippedID(for: slot),

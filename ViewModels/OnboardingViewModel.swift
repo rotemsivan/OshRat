@@ -311,6 +311,11 @@ final class OnboardingViewModel {
             context.insert(item)
         }
 
+        // A new user has nothing to compare this version with, so its "מה
+        // חדש" sheet counts as seen. Stamped before the save below swaps the
+        // wizard for the dashboard, which is what checks it.
+        WhatsNew.markSeen()
+
         // Save explicitly so the gating @Query in ContentView re-fires
         // immediately and the wizard is replaced with the main app.
         try? context.save()

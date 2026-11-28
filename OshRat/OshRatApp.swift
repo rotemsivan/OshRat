@@ -72,6 +72,16 @@ struct OshRatApp: App {
             DemoDataService.deploy(scenario, monthsOverride: months, in: context)
         }
 
+        // A deployed scenario is a user who's seen this version's notes, so a
+        // screenshot isn't covered by the sheet; `-demoWhatsNew` (after it)
+        // forgets that, to show the sheet once this launch.
+        if LaunchArguments.contains("-demoScenario") {
+            WhatsNew.markSeen()
+        }
+        if LaunchArguments.contains("-demoWhatsNew") {
+            UserDefaults.standard.removeObject(forKey: WhatsNew.lastSeenKey)
+        }
+
         // After the deploy, which writes the scenario's own XP: lifts the store
         // to a level, e.g. `-demoLevel 25` to unlock the whole wardrobe. Sets
         // the total straight onto the row, as the deploy does, and drops any
