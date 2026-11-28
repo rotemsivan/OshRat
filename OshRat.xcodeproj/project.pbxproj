@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		5EHEEBOBLK0100000000000B /* Heebo-Black.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 5E13B1812FD5ADF900C87118 /* Heebo-Black.ttf */; };
 		5EWNSHEET0010000000000B1 /* WhatsNewSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EWNSHEET0010000000000F1 /* WhatsNewSheet.swift */; };
 		5ESHARECRD010000000000B1 /* ShareCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5ESHARECRD010000000000F1 /* ShareCard.swift */; };
 		5EREVPRMPT010000000000B1 /* ReviewPromptPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EREVPRMPT010000000000F1 /* ReviewPromptPolicy.swift */; };
@@ -1121,6 +1122,7 @@
 				5E13B18F2FD5ADF900C87118 /* Heebo-Regular.ttf in Resources */,
 				5E13B1912FD5ADF900C87118 /* Heebo-Medium.ttf in Resources */,
 				5E13B1922FD5ADF900C87118 /* Heebo-Bold.ttf in Resources */,
+				5EHEEBOBLK0100000000000B /* Heebo-Black.ttf in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
