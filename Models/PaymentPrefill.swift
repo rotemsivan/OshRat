@@ -74,7 +74,8 @@ struct PaymentPrefill: Identifiable, Equatable, Codable {
 
     /// Whether this field's detail came through usable. An amount counts only
     /// once it reads as a number above zero: a field tied to the whole
-    /// Shortcut Input instead of its Amount sends text that doesn't.
+    /// Transaction variable (Shortcut Input before iOS 27) instead of its
+    /// Amount sends text that doesn't.
     func arrived(_ field: SetupField) -> Bool {
         switch field {
         case .amount:   (amount ?? 0) > 0

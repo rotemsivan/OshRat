@@ -1527,7 +1527,7 @@ private struct PaymentSourceBanner: View {
 
     private var message: String {
         guard payment.receivedAnything else {
-            return String(localized: "התשלום הגיע בלי פרטים — ודאו שכל שדה בפעולה ״רישום תשלום״ מחובר לקלט הקיצור.")
+            return String(localized: "התשלום הגיע בלי פרטים — ודאו שכל שדה בפעולה ״רישום תשלום״ מחובר למשתנה ״עסקה״ (Transaction).")
         }
         let base: String
         if let card = payment.trimmedCardName {
