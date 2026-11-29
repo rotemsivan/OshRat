@@ -47,7 +47,7 @@ nonisolated enum WhatsNew {
 
     /// Newest first. Keep each item to one idea and one sentence.
     static let releases: [WhatsNewRelease] = [
-        WhatsNewRelease(version: "1.2", items: [
+        WhatsNewRelease(version: "1.2.1", items: [
             WhatsNewItem(
                 symbol: "tablecells",
                 title: "ייצוא ל-Excel ול-CSV",
