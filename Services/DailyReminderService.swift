@@ -150,6 +150,9 @@ enum DailyReminderService {
         case quietDayAction:
             guard let context = container?.mainContext else { return }
             let result = ProgressService.markQuietDay(in: context)
+            // The app never comes forward for this, so the widget's
+            // "nothing logged yet" would otherwise outlive the answer.
+            WidgetSnapshotService.publish(in: context)
             if let explanation = refusal(for: result) {
                 // No category: it isn't a reminder, so a tap just opens the app.
                 let content = UNMutableNotificationContent()

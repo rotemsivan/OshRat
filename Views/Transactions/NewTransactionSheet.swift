@@ -161,6 +161,12 @@ struct NewTransactionSheet: View {
         self.init(transaction: transaction, budgetLink: nil, copying: nil, payment: nil, onSaved: onSaved)
     }
 
+    /// A blank new row with the income / expense switch already set: the
+    /// widget's "הכנסה" and "הוצאה" buttons.
+    init(kind: SheetKind, onSaved: ((Transaction) -> Void)? = nil) {
+        self.init(transaction: nil, budgetLink: nil, copying: nil, payment: nil, kind: kind, onSaved: onSaved)
+    }
+
     /// A new row pre-filled from an existing one — the "copy transaction"
     /// swipe, for the coffee or the fuel bought again. Kind, accounts,
     /// category, title, note, amount and currency carry over; transfers copy
@@ -212,8 +218,12 @@ struct NewTransactionSheet: View {
         copying copySource: Transaction?,
         payment: PaymentPrefill?,
         queueStep: PaymentQueueStep? = nil,
+        kind: SheetKind? = nil,
         onSaved: ((Transaction) -> Void)?
     ) {
+        if let kind {
+            _kind = State(initialValue: kind)
+        }
         self.queueStep = queueStep
         _queueCounts = State(initialValue: queueStep.map { QueueCounts(position: $0.position, total: $0.total) })
         self.editingTransaction = transaction

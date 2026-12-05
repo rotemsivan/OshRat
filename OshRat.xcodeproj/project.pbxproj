@@ -7,15 +7,6 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		5EHEEBOBLK0100000000000B /* Heebo-Black.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 5E13B1812FD5ADF900C87118 /* Heebo-Black.ttf */; };
-		5EWNSHEET0010000000000B1 /* WhatsNewSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EWNSHEET0010000000000F1 /* WhatsNewSheet.swift */; };
-		5ESHARECRD010000000000B1 /* ShareCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5ESHARECRD010000000000F1 /* ShareCard.swift */; };
-		5EREVPRMPT010000000000B1 /* ReviewPromptPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EREVPRMPT010000000000F1 /* ReviewPromptPolicy.swift */; };
-		5EREVPRMPT010000000000C1 /* ReviewPromptPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EREVPRMPT010000000000F1 /* ReviewPromptPolicy.swift */; };
-		5EREVPRMPT010000000000C2 /* ReviewPromptPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EREVPRMPT010000000000F1 /* ReviewPromptPolicy.swift */; };
-		5EWHATSNEW010000000000B1 /* WhatsNew.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EWHATSNEW010000000000F1 /* WhatsNew.swift */; };
-		5EWHATSNEW010000000000C1 /* WhatsNew.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EWHATSNEW010000000000F1 /* WhatsNew.swift */; };
-		5EWHATSNEW010000000000C2 /* WhatsNew.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EWHATSNEW010000000000F1 /* WhatsNew.swift */; };
 		5E0A2E862FE04B62004441B5 /* BudgetEditorSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E0A2E852FE04B62004441B5 /* BudgetEditorSheet.swift */; };
 		5E13B18B2FD5ADF900C87118 /* Heebo-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 5E13B1882FD5ADF900C87118 /* Heebo-SemiBold.ttf */; };
 		5E13B18F2FD5ADF900C87118 /* Heebo-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 5E13B1872FD5ADF900C87118 /* Heebo-Regular.ttf */; };
@@ -163,6 +154,7 @@
 		5EGAM00700000000000000B1 /* XPGainToast.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EGAM00700000000000000F1 /* XPGainToast.swift */; };
 		5EGAMUP0100000000000C1 /* UserProgress.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EGAM00200000000000000F1 /* UserProgress.swift */; };
 		5EGAMUP0100000000000C2 /* UserProgress.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EGAM00200000000000000F1 /* UserProgress.swift */; };
+		5EHEEBOBLK0100000000000B /* Heebo-Black.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 5E13B1812FD5ADF900C87118 /* Heebo-Black.ttf */; };
 		5EHEROBT01000000000000B1 /* HeroPrimaryButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EHEROBT01000000000000F1 /* HeroPrimaryButton.swift */; };
 		5EHSRC0100000000000000B1 /* HebrewSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EHSRC0100000000000000F1 /* HebrewSearch.swift */; };
 		5EHSRC0100000000000000C1 /* HebrewSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EHSRC0100000000000000F1 /* HebrewSearch.swift */; };
@@ -185,6 +177,7 @@
 		5EMFLOWS01000000000000C2 /* MoneyFlowSeries.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EMFLOWS01000000000000F1 /* MoneyFlowSeries.swift */; };
 		5EMFLOWV01000000000000B1 /* MoneyFlowStationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EMFLOWV01000000000000F1 /* MoneyFlowStationView.swift */; };
 		5EMISS0100000000000000B1 /* MissingFieldBadge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EMISS0100000000000000F1 /* MissingFieldBadge.swift */; };
+		5EMOODSV01000000000000B1 /* MascotMoodService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EMOODSV01000000000000F1 /* MascotMoodService.swift */; };
 		5EMRCHNT01000000000000B1 /* MerchantCategoryHints.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EMRCHNT01000000000000F1 /* MerchantCategoryHints.swift */; };
 		5EMRCHNT01000000000000C1 /* MerchantCategoryHints.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EMRCHNT01000000000000F1 /* MerchantCategoryHints.swift */; };
 		5EONB00100000000000000B1 /* OnboardingProgress.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EONB00100000000000000F1 /* OnboardingProgress.swift */; };
@@ -227,8 +220,12 @@
 		5EQDAY0700000000000000C1 /* MascotMood.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EQDAY0700000000000000F1 /* MascotMood.swift */; };
 		5EQDAY0700000000000000C2 /* MascotMood.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EQDAY0700000000000000F1 /* MascotMood.swift */; };
 		5ERECCRD01000000000000B1 /* RecordsCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5ERECCRD01000000000000F1 /* RecordsCard.swift */; };
+		5EREVPRMPT010000000000B1 /* ReviewPromptPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EREVPRMPT010000000000F1 /* ReviewPromptPolicy.swift */; };
+		5EREVPRMPT010000000000C1 /* ReviewPromptPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EREVPRMPT010000000000F1 /* ReviewPromptPolicy.swift */; };
+		5EREVPRMPT010000000000C2 /* ReviewPromptPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EREVPRMPT010000000000F1 /* ReviewPromptPolicy.swift */; };
 		5ESET00100000000000000B1 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5ESET00100000000000000F1 /* SettingsView.swift */; };
 		5ESETCHK01000000000000B1 /* PaymentSetupCheckCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5ESETCHK01000000000000F1 /* PaymentSetupCheckCard.swift */; };
+		5ESHARECRD010000000000B1 /* ShareCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5ESHARECRD010000000000F1 /* ShareCard.swift */; };
 		5ESTREC001000000000000B1 /* StoreRecoveryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5ESTREC001000000000000F1 /* StoreRecoveryView.swift */; };
 		5ESYNCDD01000000000000B1 /* SyncDeduplicator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5ESYNCDD01000000000000F1 /* SyncDeduplicator.swift */; };
 		5ETRSH0100000000000000C1 /* TrashService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E17150100000000000000F2 /* TrashService.swift */; };
@@ -244,6 +241,16 @@
 		5EWARD0700000000000000B1 /* WardrobeItemTile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EWARD0700000000000000F1 /* WardrobeItemTile.swift */; };
 		5EWARD0800000000000000B1 /* WardrobeEntryPoint.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EWARD0800000000000000F1 /* WardrobeEntryPoint.swift */; };
 		5EWARD0900000000000000B1 /* AvatarRig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EWARD0900000000000000F1 /* AvatarRig.swift */; };
+		5EWHATSNEW010000000000B1 /* WhatsNew.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EWHATSNEW010000000000F1 /* WhatsNew.swift */; };
+		5EWHATSNEW010000000000C1 /* WhatsNew.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EWHATSNEW010000000000F1 /* WhatsNew.swift */; };
+		5EWHATSNEW010000000000C2 /* WhatsNew.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EWHATSNEW010000000000F1 /* WhatsNew.swift */; };
+		5EWIDSNP01000000000000B1 /* WidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EWIDSNP01000000000000F1 /* WidgetSnapshot.swift */; };
+		5EWIDSNP01000000000000B2 /* WidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EWIDSNP01000000000000F1 /* WidgetSnapshot.swift */; };
+		5EWIDSNP01000000000000B3 /* WidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EWIDSNP01000000000000F1 /* WidgetSnapshot.swift */; };
+		5EWIDSTR01000000000000B1 /* WidgetSnapshotStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EWIDSTR01000000000000F1 /* WidgetSnapshotStore.swift */; };
+		5EWIDSTR01000000000000B2 /* WidgetSnapshotStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EWIDSTR01000000000000F1 /* WidgetSnapshotStore.swift */; };
+		5EWIDSVC01000000000000B1 /* WidgetSnapshotService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EWIDSVC01000000000000F1 /* WidgetSnapshotService.swift */; };
+		5EWNSHEET0010000000000B1 /* WhatsNewSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EWNSHEET0010000000000F1 /* WhatsNewSheet.swift */; };
 		5EXINT0100000000000000A4 /* OshRatIntents.appex in Embed ExtensionKit Extensions */ = {isa = PBXBuildFile; fileRef = 5EXINT0100000000000000A3 /* OshRatIntents.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		5EXLOGPI01000000000000B3 /* LogPaymentIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EPAY00300000000000000F1 /* LogPaymentIntent.swift */; };
 		5EXPPREF01000000000000B3 /* PaymentPrefill.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EPAY00100000000000000F1 /* PaymentPrefill.swift */; };
@@ -306,10 +313,6 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		5EWNSHEET0010000000000F1 /* WhatsNewSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WhatsNewSheet.swift; sourceTree = "<group>"; };
-		5ESHARECRD010000000000F1 /* ShareCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareCard.swift; sourceTree = "<group>"; };
-		5EREVPRMPT010000000000F1 /* ReviewPromptPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewPromptPolicy.swift; sourceTree = "<group>"; };
-		5EWHATSNEW010000000000F1 /* WhatsNew.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WhatsNew.swift; sourceTree = "<group>"; };
 		5E0A2E852FE04B62004441B5 /* BudgetEditorSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BudgetEditorSheet.swift; sourceTree = "<group>"; };
 		5E13B1812FD5ADF900C87118 /* Heebo-Black.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Heebo-Black.ttf"; sourceTree = "<group>"; };
 		5E13B1822FD5ADF900C87118 /* Heebo-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Heebo-Bold.ttf"; sourceTree = "<group>"; };
@@ -432,6 +435,7 @@
 		5EMFLOWS01000000000000F1 /* MoneyFlowSeries.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoneyFlowSeries.swift; sourceTree = "<group>"; };
 		5EMFLOWV01000000000000F1 /* MoneyFlowStationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoneyFlowStationView.swift; sourceTree = "<group>"; };
 		5EMISS0100000000000000F1 /* MissingFieldBadge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MissingFieldBadge.swift; sourceTree = "<group>"; };
+		5EMOODSV01000000000000F1 /* MascotMoodService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MascotMoodService.swift; sourceTree = "<group>"; };
 		5EMRCHNT01000000000000F1 /* MerchantCategoryHints.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MerchantCategoryHints.swift; sourceTree = "<group>"; };
 		5EONB00100000000000000F1 /* OnboardingProgress.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingProgress.swift; sourceTree = "<group>"; };
 		5EPAY00100000000000000F1 /* PaymentPrefill.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaymentPrefill.swift; sourceTree = "<group>"; };
@@ -461,8 +465,10 @@
 		5EQDAY0600000000000000F1 /* InAppNoticeToast.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InAppNoticeToast.swift; sourceTree = "<group>"; };
 		5EQDAY0700000000000000F1 /* MascotMood.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MascotMood.swift; sourceTree = "<group>"; };
 		5ERECCRD01000000000000F1 /* RecordsCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordsCard.swift; sourceTree = "<group>"; };
+		5EREVPRMPT010000000000F1 /* ReviewPromptPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewPromptPolicy.swift; sourceTree = "<group>"; };
 		5ESET00100000000000000F1 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		5ESETCHK01000000000000F1 /* PaymentSetupCheckCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaymentSetupCheckCard.swift; sourceTree = "<group>"; };
+		5ESHARECRD010000000000F1 /* ShareCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareCard.swift; sourceTree = "<group>"; };
 		5ESTREC001000000000000F1 /* StoreRecoveryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoreRecoveryView.swift; sourceTree = "<group>"; };
 		5ESYNCDD01000000000000F1 /* SyncDeduplicator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncDeduplicator.swift; sourceTree = "<group>"; };
 		5EWARD0100000000000000F1 /* WardrobeItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WardrobeItem.swift; sourceTree = "<group>"; };
@@ -474,6 +480,11 @@
 		5EWARD0700000000000000F1 /* WardrobeItemTile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WardrobeItemTile.swift; sourceTree = "<group>"; };
 		5EWARD0800000000000000F1 /* WardrobeEntryPoint.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WardrobeEntryPoint.swift; sourceTree = "<group>"; };
 		5EWARD0900000000000000F1 /* AvatarRig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AvatarRig.swift; sourceTree = "<group>"; };
+		5EWHATSNEW010000000000F1 /* WhatsNew.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WhatsNew.swift; sourceTree = "<group>"; };
+		5EWIDSNP01000000000000F1 /* WidgetSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetSnapshot.swift; sourceTree = "<group>"; };
+		5EWIDSTR01000000000000F1 /* WidgetSnapshotStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetSnapshotStore.swift; sourceTree = "<group>"; };
+		5EWIDSVC01000000000000F1 /* WidgetSnapshotService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetSnapshotService.swift; sourceTree = "<group>"; };
+		5EWNSHEET0010000000000F1 /* WhatsNewSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WhatsNewSheet.swift; sourceTree = "<group>"; };
 		5EXINT0100000000000000A3 /* OshRatIntents.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.extensionkit-extension"; includeInIndex = 0; path = OshRatIntents.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -577,14 +588,6 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-		5EWNGROUP0000000000000A1 /* WhatsNew */ = {
-			isa = PBXGroup;
-			children = (
-				5EWNSHEET0010000000000F1 /* WhatsNewSheet.swift */,
-			);
-			path = WhatsNew;
-			sourceTree = "<group>";
-		};
 		5E17150100000000000000D3 /* RecentlyDeleted */ = {
 			isa = PBXGroup;
 			children = (
@@ -707,6 +710,7 @@
 				5EFACE0100000000000000F1 /* TransactionAttachment.swift */,
 				5E31E54A2FD16B6D00FF83C8 /* UserProfile.swift */,
 				5EGAM00100000000000000F1 /* XPRules.swift */,
+				5EWIDSNP01000000000000F1 /* WidgetSnapshot.swift */,
 				5EREVPRMPT010000000000F1 /* ReviewPromptPolicy.swift */,
 				5EWHATSNEW010000000000F1 /* WhatsNew.swift */,
 				5EACHV0100000000000000F1 /* Achievement.swift */,
@@ -786,6 +790,9 @@
 				5EDLROUT01000000000000F1 /* DeepLinkRouter.swift */,
 				5ELAUNCH01000000000000F1 /* LaunchArguments.swift */,
 				5EDEEPLK01000000000000F1 /* DeepLink.swift */,
+				5EMOODSV01000000000000F1 /* MascotMoodService.swift */,
+				5EWIDSVC01000000000000F1 /* WidgetSnapshotService.swift */,
+				5EWIDSTR01000000000000F1 /* WidgetSnapshotStore.swift */,
 				5EWARD0300000000000000F1 /* WardrobeService.swift */,
 				5EBREM0200000000000000F1 /* BudgetReminderService.swift */,
 			);
@@ -939,6 +946,14 @@
 				5EWARD0800000000000000F1 /* WardrobeEntryPoint.swift */,
 			);
 			path = Wardrobe;
+			sourceTree = "<group>";
+		};
+		5EWNGROUP0000000000000A1 /* WhatsNew */ = {
+			isa = PBXGroup;
+			children = (
+				5EWNSHEET0010000000000F1 /* WhatsNewSheet.swift */,
+			);
+			path = WhatsNew;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -1161,6 +1176,10 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				5EMOODSV01000000000000B1 /* MascotMoodService.swift in Sources */,
+				5EWIDSVC01000000000000B1 /* WidgetSnapshotService.swift in Sources */,
+				5EWIDSTR01000000000000B1 /* WidgetSnapshotStore.swift in Sources */,
+				5EWIDSNP01000000000000B1 /* WidgetSnapshot.swift in Sources */,
 				5EEXP00100000000000000B1 /* TransactionExport.swift in Sources */,
 				5EEXP00200000000000000B1 /* ZipArchiveWriter.swift in Sources */,
 				5EEXP00300000000000000B1 /* XLSXWriter.swift in Sources */,
@@ -1320,6 +1339,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				5EWIDSNP01000000000000B3 /* WidgetSnapshot.swift in Sources */,
 				5EEXP00100000000000000B2 /* TransactionExport.swift in Sources */,
 				5EEXP00200000000000000B2 /* ZipArchiveWriter.swift in Sources */,
 				5EEXP00300000000000000B2 /* XLSXWriter.swift in Sources */,
@@ -1410,6 +1430,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				5EWIDSTR01000000000000B2 /* WidgetSnapshotStore.swift in Sources */,
+				5EWIDSNP01000000000000B2 /* WidgetSnapshot.swift in Sources */,
 				5EDEEPLK01000000000000B2 /* DeepLink.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -1747,7 +1769,9 @@
 		5EA9D90100000000000000C4 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				APP_GROUP = group.com.oshrat.app.dev;
 				APP_URL_SCHEME = "oshrat-dev";
+				CODE_SIGN_ENTITLEMENTS = OshRatWidget/OshRatWidget.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 8;
 				DEVELOPMENT_TEAM = 2MS46CGTB3;
@@ -1775,7 +1799,9 @@
 		5EA9D90100000000000000C5 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				APP_GROUP = group.com.oshrat.app;
 				APP_URL_SCHEME = oshrat;
+				CODE_SIGN_ENTITLEMENTS = OshRatWidget/OshRatWidget.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 8;
 				DEVELOPMENT_TEAM = 2MS46CGTB3;

@@ -67,6 +67,12 @@ struct HomeView: View {
     /// `isAddingTransaction` — the sheet sources its own data via
     /// `@Query` and doesn't need a per-presentation seed value.
     @State private var isEditingBudget: Bool = false
+    /// The kind the next new-transaction sheet opens on. Set by the widget's
+    /// "הכנסה" / "הוצאה" buttons; every other way in (the "+", a reminder)
+    /// leaves it at expense, and the sheet's dismissal puts it back.
+    @State private var newTransactionKind: SheetKind = .expense
+    /// The budget editor opens asking what to add: the widget's "פריט תקציב".
+    @State private var budgetEditorStartsAdding = false
     /// Drives the "Recently Deleted" sheet, opened from the assets card
     /// when there are soft-deleted accounts to recover.
     @State private var isShowingRecentlyDeleted: Bool = false
@@ -300,8 +306,8 @@ struct HomeView: View {
             guard let old, let new, new > old else { return }
             xpGain = xpGain?.merging(upTo: new) ?? XPGain(fromXP: old, toXP: new)
         }
-        .sheet(isPresented: $isAddingTransaction) {
-            NewTransactionSheet()
+        .sheet(isPresented: $isAddingTransaction, onDismiss: { newTransactionKind = .expense }) {
+            NewTransactionSheet(kind: newTransactionKind)
         }
         // Apple Pay → the Wallet automation → `LogPaymentIntent` → here.
         // `initial: true` catches a payment that arrived on a cold launch,
@@ -389,8 +395,8 @@ struct HomeView: View {
                 reminderClock = .now
             }
         }
-        .sheet(isPresented: $isEditingBudget) {
-            BudgetEditorSheet()
+        .sheet(isPresented: $isEditingBudget, onDismiss: { budgetEditorStartsAdding = false }) {
+            BudgetEditorSheet(startsAdding: budgetEditorStartsAdding)
         }
         .sheet(item: $budgetLogRequest) { request in
             if let item = budgetItems.first(where: { $0.persistentModelID == request.itemID }) {
@@ -456,15 +462,15 @@ struct HomeView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
             today = BudgetReminderService.calendar.startOfDay(for: .now)
         }
-        // The widget's quick add (`DeepLink.newTransaction`): `ContentView`
-        // receives the URL and parks it in `linkRouter`, and it opens the same
-        // sheet as the FAB once nothing else is up — the same wait a card
-        // payment gets, so a cold launch from the widget can't collide with a
-        // launch-time alert or sheet.
-        .task(id: LinkGate(isPending: linkRouter.isNewTransactionPending, isBlocked: isBlockingPayment)) {
-            guard linkRouter.isNewTransactionPending, !isBlockingPayment else { return }
-            guard !isAddingTransaction else {
-                linkRouter.isNewTransactionPending = false
+        // The widget's links (`DeepLink.Destination`): `ContentView` receives
+        // the URL and parks it in `linkRouter`, and it's acted on once
+        // nothing else is up — the same wait a card payment gets, so a cold
+        // launch from the widget can't collide with a launch-time alert or
+        // sheet.
+        .task(id: LinkGate(pending: linkRouter.pending, isBlocked: isBlockingPayment)) {
+            guard let destination = linkRouter.pending, !isBlockingPayment else { return }
+            if case .newTransaction = destination, isAddingTransaction {
+                linkRouter.pending = nil
                 return
             }
             while ModalPresentation.isActive {
@@ -472,8 +478,8 @@ struct HomeView: View {
                 if Task.isCancelled { return }
             }
             guard !isBlockingPayment else { return }
-            linkRouter.isNewTransactionPending = false
-            isAddingTransaction = true
+            linkRouter.pending = nil
+            open(destination)
         }
         // "מה חדש" after an update — once, and only into a clear screen: a
         // waiting payment or the widget's link came first (the user opened
@@ -667,7 +673,7 @@ struct HomeView: View {
         // the way clears, so a held-back alert still arrives this launch.
         .onChange(of: OverrunGate(
             isOverBudget: monthlyBudgetReport.hasOverrun,
-            isBlocked: isPresentingModal || paymentRouter.pending != nil || linkRouter.isNewTransactionPending
+            isBlocked: isPresentingModal || paymentRouter.pending != nil || linkRouter.pending != nil
         ), initial: true) { _, gate in
             guard gate.isOverBudget, !gate.isBlocked, acknowledgedOverrunMonth != currentMonthKey else { return }
             overrunAlertPresented = true
@@ -867,6 +873,23 @@ struct HomeView: View {
         }
     }
 
+    /// Acts on a widget link once the screen is free.
+    private func open(_ destination: DeepLink.Destination) {
+        switch destination {
+        case .newTransaction(let direction):
+            switch direction {
+            case .income: newTransactionKind = .income
+            case .expense, nil: newTransactionKind = .expense
+            }
+            isAddingTransaction = true
+        case .newBudgetItem:
+            budgetEditorStartsAdding = true
+            isEditingBudget = true
+        case .calendar:
+            selectedTab = .calendar
+        }
+    }
+
     private func openWardrobe(from entryPoint: WardrobeEntryPoint) {
         wardrobeEntryPoint = entryPoint
         isShowingWardrobe = true
@@ -909,7 +932,7 @@ struct HomeView: View {
     /// What holds the "מה חדש" sheet back: anything up, or a payment or link
     /// the user opened the app for.
     private var isBlockingWhatsNew: Bool {
-        isPresentingModal || paymentRouter.pending != nil || linkRouter.isNewTransactionPending
+        isPresentingModal || paymentRouter.pending != nil || linkRouter.pending != nil
     }
 
     // MARK: - App Store rating
@@ -1075,8 +1098,8 @@ struct HomeView: View {
     /// the card as the user browses other periods or the year view. Cheap on
     /// a hand-entered ledger, so recomputing per render is fine.
     /// How the rat feels, and why — for the greeting and the profile picture.
-    /// The facts come from data this view already holds; the rules are
-    /// `MascotMood.reading`'s.
+    /// The facts are gathered by `MascotMoodService` (the widget's digest
+    /// reads the rat the same way); the rules are `MascotMood.reading`'s.
     private var mascotMood: (mood: MascotMood, reason: MascotMoodReason) {
         #if DEBUG
         // A mood forced from the admin panel, or `-demoMood sad` on the
@@ -1085,63 +1108,13 @@ struct HomeView: View {
             ?? LaunchArguments.value(after: "-demoMood").flatMap { MascotMoodScenario(mood: $0) }
         if let forced { return forced.reading }
         #endif
-        let now = reminderClock
-        let calendar = Calendar.current
-        let startOfToday = calendar.startOfDay(for: now)
-        let startOfTomorrow = calendar.date(byAdding: .day, value: 1, to: startOfToday) ?? now
-        let lookback = (LuxuryTrend.Rules.baselineWeeks + 1) * 7
-        let earliest = calendar.date(byAdding: .day, value: -lookback, to: startOfToday) ?? startOfToday
-
-        // Luxury spending over the trend's window and the usual before it, in
-        // the preferred currency (a row with no rate is left out). The ledger
-        // is newest first: skip anything dated after today, stop at the first
-        // row before the lookback.
-        var luxurySpends: [(date: Date, amount: Decimal)] = []
-        let fx = fxSnapshots.first
-        for transaction in transactions {
-            if transaction.date >= startOfTomorrow { continue }
-            if transaction.date < earliest { break }
-            guard transaction.kind == .expense, !transaction.isTransfer, !transaction.isManualBalanceEdit,
-                  transaction.category?.nature == .want else { continue }
-            let amount = transaction.currencyCode == preferredCurrencyCode
-                ? transaction.amount
-                : fx.flatMap { CurrencyConverter.convert(transaction.amount, from: transaction.currencyCode, to: preferredCurrencyCode, using: $0) }
-            if let amount { luxurySpends.append((transaction.date, amount)) }
-        }
-
-        let thisMonth = monthlyBudgetReport
-        let luxury = LuxuryTrend.make(
-            spends: luxurySpends,
-            historyStart: transactions.last?.date,
-            plannedMonthlyWants: thisMonth.wants.planned,
-            now: now,
-            calendar: calendar
-        )
-
-        // How last month closed — only worth a second pass when there's a plan.
-        var lastMonthKept: Bool?
-        if thisMonth.hasAnyBudget {
-            let lastMonth = report(for: AnalyticsPeriod.current(now).previous(calendar))
-            if lastMonth.totalPlannedExpense > 0 { lastMonthKept = !lastMonth.hasOverrun }
-        }
-
-        let progress = progressRows.first
-        let facts = MascotMoodFacts(
-            now: now,
-            isReminderDay: DailyReminder.isReminderDay(now),
-            hasActivityToday: progress.map { ProgressService.hasActivity(on: now, progress: $0) } ?? false,
-            isQuietToday: progress.map { ProgressService.isQuietDay(now, progress: $0) } ?? false,
-            missedWorkingDays: MascotMood.missedWorkingDays(
-                before: now,
-                lastActivity: progress?.lastActivityDate,
-                quietDays: Set(progress?.quietDays ?? []),
-                calendar: calendar
-            ),
-            luxury: luxury,
-            isOverBudget: thisMonth.hasOverrun,
-            lastMonthKeptBudget: lastMonthKept,
-            celebratedToday: progress?.lastCelebrationAt.map { calendar.isDate($0, inSameDayAs: now) } ?? false
-        )
+        let facts = MascotMoodService.facts(at: reminderClock, MascotMoodService.Inputs(
+            transactions: transactions,
+            budgetItems: budgetItems,
+            progress: progressRows.first,
+            fxSnapshot: fxSnapshots.first,
+            preferredCurrency: preferredCurrencyCode
+        ))
         return MascotMood.reading(for: facts)
     }
 
@@ -1241,7 +1214,7 @@ private struct WhatsNewGate: Equatable {
 }
 
 private struct LinkGate: Equatable {
-    let isPending: Bool
+    let pending: DeepLink.Destination?
     let isBlocked: Bool
 }
 

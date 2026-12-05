@@ -41,6 +41,16 @@ struct BudgetEditorSheet: View {
     /// Empty to start: every category closed.
     @State private var expandedCategories: Set<String> = []
 
+    /// Opened from the widget's "פריט תקציב" button: start by asking what
+    /// kind of line to add, instead of showing the list and leaving the user
+    /// to find the right "+".
+    let startsAdding: Bool
+    @State private var isChoosingNewLine = false
+
+    init(startsAdding: Bool = false) {
+        self.startsAdding = startsAdding
+    }
+
     var body: some View {
         NavigationStack {
             List {
@@ -56,6 +66,20 @@ struct BudgetEditorSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("סיום") { dismiss() }
                 }
+            }
+            // A dialog rather than a `Menu`: no button summoned this, so
+            // there's nothing for a menu to hang from, and at the bottom of
+            // the screen the choice sits where the thumb already is.
+            .confirmationDialog(Text("מה להוסיף לתקציב?"), isPresented: $isChoosingNewLine, titleVisibility: .visible) {
+                Button("הוצאה מתוכננת") { startNewExpense() }
+                Button("מקור הכנסה") { startNewIncome() }
+            }
+            .task {
+                guard startsAdding else { return }
+                // Let the sheet finish rising: a dialog raised while its
+                // presenter is still animating in is dropped.
+                try? await Task.sleep(for: .milliseconds(450))
+                isChoosingNewLine = true
             }
             .sheet(item: $editingIncome) { draft in
                 IncomeSourceEditorSheet(
@@ -111,8 +135,7 @@ struct BudgetEditorSheet: View {
             }
 
             Button {
-                pendingIncomeItem = nil
-                editingIncome = IncomeSourceDraft(currencyCode: preferredCurrencyCode)
+                startNewIncome()
             } label: {
                 Label("הוספת מקור הכנסה", systemImage: "plus.circle.fill")
                     .foregroundStyle(Theme.Colors.accent)
@@ -187,12 +210,21 @@ struct BudgetEditorSheet: View {
 
     private var addExpenseButton: some View {
         Button {
-            pendingExpenseItem = nil
-            editingExpense = PlannedExpenseDraft(currencyCode: preferredCurrencyCode)
+            startNewExpense()
         } label: {
             Label("הוספת הוצאה מתוכננת", systemImage: "plus.circle.fill")
                 .foregroundStyle(Theme.Colors.accent)
         }
+    }
+
+    private func startNewIncome() {
+        pendingIncomeItem = nil
+        editingIncome = IncomeSourceDraft(currencyCode: preferredCurrencyCode)
+    }
+
+    private func startNewExpense() {
+        pendingExpenseItem = nil
+        editingExpense = PlannedExpenseDraft(currencyCode: preferredCurrencyCode)
     }
 
     private func expansion(of groupID: String) -> Binding<Bool> {

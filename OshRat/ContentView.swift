@@ -54,8 +54,8 @@ struct ContentView: View {
         .onOpenURL(perform: handleURL)
         // The evening reminder's "רישום תנועה" parks the same request
         // without a URL, so it's picked up here and goes past the login too.
-        .onChange(of: linkRouter.isNewTransactionPending, initial: true) { _, isPending in
-            if isPending, !profiles.isEmpty { hasEntered = true }
+        .onChange(of: linkRouter.pending, initial: true) { _, pending in
+            if pending != nil, !profiles.isEmpty { hasEntered = true }
         }
         // A card payment from the Wallet automation, likewise. `initial`
         // catches one that arrived on a cold launch, before this view existed.
@@ -68,6 +68,12 @@ struct ContentView: View {
             if phase == .active {
                 refreshPayments()
                 SyncDeduplicator.run(in: modelContext, includingCategories: false)
+            }
+            // Leaving the app is when the Home Screen and its widget come
+            // back into view, with whatever was just done counted. It only
+            // writes and reloads when the digest changed.
+            if phase == .background {
+                WidgetSnapshotService.publish(in: modelContext)
             }
         }
         // iCloud sync imported another device's changes: fold together any
@@ -112,8 +118,8 @@ struct ContentView: View {
     }
 
     private func handleURL(_ url: URL) {
-        guard DeepLink.isNewTransaction(url), !profiles.isEmpty else { return }
-        linkRouter.isNewTransactionPending = true
+        guard let destination = DeepLink.destination(of: url), !profiles.isEmpty else { return }
+        linkRouter.pending = destination
         hasEntered = true
     }
 
