@@ -12,7 +12,7 @@ struct ShareCardContent {
     var level: Int
     var streak: Int
     var achievementCount: Int
-    var equipped: [WardrobeSlot: String]
+    var look: AvatarLook
     /// Printed as the month on the card, so a post says *when*.
     var date: Date = .now
 
@@ -208,7 +208,7 @@ struct ShareCardView: View {
     private var rat: some View {
         let feetY = Self.ratHeight * 568 / 660
         let width = Self.ratHeight * AvatarCrop.fullBody.aspectRatio
-        return AvatarLayers(crop: .fullBody, pose: .cheer, equipped: content.equipped)
+        return AvatarLayers(crop: .fullBody, pose: .cheer, look: content.look)
             .frame(width: width, height: Self.ratHeight)
             .position(x: 112, y: Self.size.height - Self.floorGap - feetY + Self.ratHeight / 2)
     }
@@ -327,7 +327,7 @@ struct ShareCardSheet: View {
             level: level,
             streak: progress?.currentStreak ?? 0,
             achievementCount: progress?.unlockedAchievements.count ?? 0,
-            equipped: UserAvatar.visibleEquipment(config: configs.first, level: level)
+            look: UserAvatar.visibleLook(config: configs.first, level: level)
         )
     }
 
@@ -354,7 +354,7 @@ struct ShareCardSheet: View {
 #Preview("Cards") {
     HStack {
         ForEach(ShareCardTheme.allCases) { theme in
-            ShareCardView(content: ShareCardContent(level: 14, streak: 23, achievementCount: 10, equipped: [:]),
+            ShareCardView(content: ShareCardContent(level: 14, streak: 23, achievementCount: 10, look: .bare),
                           theme: theme)
                 .scaleEffect(0.3)
                 .frame(width: 108, height: 192)

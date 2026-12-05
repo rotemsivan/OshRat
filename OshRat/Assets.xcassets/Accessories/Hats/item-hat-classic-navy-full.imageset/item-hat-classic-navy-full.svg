@@ -1,8 +1,0 @@
-<svg width="90" height="165" viewBox="0 0 360 660" xmlns="http://www.w3.org/2000/svg">
-  <title>OshRat item hat classic-navy (full)</title>
-  <g transform="translate(0,3) scale(0.9)">
-  <path d="M128 122 C128 52 272 52 272 122 Z" fill="#222B45"/>
-  <path d="M122 118 Q200 146 278 118 L278 130 Q200 158 122 130 Z" fill="#D9A227"/>
-  <rect x="196" y="48" width="8" height="16" rx="3" fill="#D9A227"/><circle cx="200" cy="48" r="11" fill="#D9A227"/>
-  </g>
-</svg>

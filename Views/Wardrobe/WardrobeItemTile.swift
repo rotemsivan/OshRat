@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// One wardrobe choice: the rat wearing the item (cropped to where it goes), its name, and its
-/// state. `item == nil` is the "nothing" tile that takes the slot's item off.
+/// One wardrobe choice: the rat wearing the item (cropped to where it goes,
+/// in the user's colours when it's the item on), its name, and its state. `item == nil` is the "nothing" tile that takes the
+/// slot's item off.
 ///
 /// - Unlocked: rimmed in the tier's metal (the achievement colours, so a gold
 ///   hat reads as rare as a gold patch). Tap to put it on.
@@ -11,6 +12,8 @@ import SwiftUI
 struct WardrobeItemTile: View {
     let slot: WardrobeSlot
     let item: WardrobeItem?
+    /// The user's current look — for the picked colours.
+    let look: AvatarLook
     let level: Int
     let isEquipped: Bool
     let onSelect: () -> Void
@@ -52,11 +55,20 @@ struct WardrobeItemTile: View {
     /// Where the tile looks: the part of the rat the slot dresses.
     private var framing: AvatarFraming {
         switch slot {
-        case .outfit: return .torso
-        case .pants:  return .legs
-        case .shoes:  return .feet
-        case .background, .glasses, .hat, .prop: return .headroom
+        case .outfit, .neck: return .torso
+        case .pants:         return .legs
+        case .shoes:         return .feet
+        case .prop:          return .paw
+        case .glasses, .hat: return .headroom
+        case .background:    return .scene
         }
+    }
+
+    /// The tile's rat: bare but for this item, in the colours the user picked
+    /// if it's the one on, else its own.
+    private var tileLook: AvatarLook {
+        let colors = isEquipped ? (look.colors[slot] ?? ItemColors()) : ItemColors()
+        return .trying(item, colors: colors)
     }
 
     /// A square as wide as the tile's grid column. The `GeometryReader` sits
@@ -68,11 +80,7 @@ struct WardrobeItemTile: View {
             .overlay {
                 GeometryReader { proxy in
                     AvatarPortrait(diameter: proxy.size.width, framing: framing) {
-                        AvatarLayers(
-                            crop: framing.crop,
-                            pose: .base,
-                            equipped: item.map { [slot: $0.id] } ?? [:]
-                        )
+                        AvatarLayers(crop: framing.crop, look: tileLook, showsBackground: slot == .background)
                     }
                 }
             }

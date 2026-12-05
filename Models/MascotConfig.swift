@@ -23,6 +23,14 @@ final class MascotConfig {
     /// Added with the leg rig, the same way as `glassesID`.
     var pantsID: String?
     var shoesID: String?
+    /// Added with the recolourable wardrobe (1.3): neckwear and the picked
+    /// colours. Optional, so older rows read as "nothing round the neck,
+    /// every item in its default colour".
+    var neckID: String?
+    /// The colours picked per slot, as `slot=main,trim;slot=main` — one
+    /// string rather than fourteen columns, so a new slot needs no new
+    /// stored property. Read and written through `colors(for:)`.
+    var colorsRaw: String?
 
     var createdAt: Date = Date.now
 
@@ -39,6 +47,7 @@ final class MascotConfig {
         case .glasses:    return glassesID
         case .hat:        return hatID
         case .prop:       return propID
+        case .neck:       return neckID
         }
     }
 
@@ -51,6 +60,18 @@ final class MascotConfig {
         case .glasses:    glassesID = id
         case .hat:        hatID = id
         case .prop:       propID = id
+        case .neck:       neckID = id
         }
+    }
+
+    /// The colours picked for `slot`'s item, if any.
+    func colors(for slot: WardrobeSlot) -> ItemColors {
+        ItemColors.parse(colorsRaw)[slot] ?? ItemColors()
+    }
+
+    func setColors(_ colors: ItemColors, for slot: WardrobeSlot) {
+        var all = ItemColors.parse(colorsRaw)
+        all[slot] = colors.isEmpty ? nil : colors
+        colorsRaw = ItemColors.format(all)
     }
 }

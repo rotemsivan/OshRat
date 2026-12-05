@@ -109,14 +109,14 @@ enum WidgetSnapshotService {
         }
 
         let level = progress?.level ?? 1
-        let equipped = equipment(in: context, level: level)
+        let look = look(in: context, level: level)
         return WidgetSnapshot(
             hasProfile: true,
             streak: progress?.currentStreak ?? 0,
             level: level,
             moments: moments,
             validUntil: validUntil,
-            outfitKey: equipped.values.sorted().joined(separator: ","),
+            outfitKey: look.key,
             levelFraction: progress?.levelProgress.fraction ?? 0,
             achievements: achievements(unlockedIDs: progress?.unlockedAchievements ?? [])
         )
@@ -225,26 +225,26 @@ enum WidgetSnapshotService {
     /// What the rat wears, read without creating anything:
     /// `WardrobeService.config` inserts a row when there's none, which isn't
     /// for a pass that runs as the app goes to the background.
-    private static func equipment(in context: ModelContext, level: Int) -> [WardrobeSlot: String] {
+    private static func look(in context: ModelContext, level: Int) -> AvatarLook {
         var descriptor = FetchDescriptor<MascotConfig>(sortBy: [SortDescriptor(\.createdAt, order: .forward)])
         descriptor.fetchLimit = 1
-        return UserAvatar.visibleEquipment(config: (try? context.fetch(descriptor))?.first, level: level)
+        return UserAvatar.visibleLook(config: (try? context.fetch(descriptor))?.first, level: level)
     }
 
-    /// One transparent PNG per mood the digest uses, in today's outfit, on
-    /// the bust's head framing (the headroom framing when a hat is on, as on
-    /// the profile picture). `ImageRenderer` can't run a `@Query`, so the
-    /// outfit is read here and passed in.
+    /// One transparent PNG per mood the digest uses, in today's look, on the
+    /// bust's head framing (the headroom framing when a hat is on, as on the profile
+    /// picture). No background: the widget has its own. `ImageRenderer`
+    /// can't run a `@Query`, so the look is read here and passed in.
     private static func renderRats(for snapshot: WidgetSnapshot, in context: ModelContext) {
         let level = snapshot.level
-        let equipped = equipment(in: context, level: level)
-        let framing: AvatarFraming = equipped[.hat] == nil ? .head : .headroom
+        let look = look(in: context, level: level)
+        let framing: AvatarFraming = look.items[.hat] == nil ? .head : .headroom
         let moods = Set(snapshot.moments.map(\.mood)).compactMap { MascotMood(rawValue: $0) }
         // Not set up yet: still draw the calm rat, so the invitation has a face.
         for mood in moods.isEmpty ? [.calm] : moods {
             let renderer = ImageRenderer(content:
                 AvatarPortrait(diameter: portraitDiameter, framing: framing) {
-                    AvatarLayers(crop: .bust, rig: mood.rig, equipped: equipped, mood: mood)
+                    AvatarLayers(crop: .bust, rig: mood.rig, look: look, mood: mood)
                 }
             )
             renderer.scale = 3

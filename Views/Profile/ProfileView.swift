@@ -310,7 +310,9 @@ private struct ProfileAvatar: View {
         AvatarPortrait(diameter: diameter, framing: wearsHat ? .headroom : .head) {
             // The crop is the head, so it's the face that carries the mood;
             // a calm rat keeps its thumbs-up.
-            UserAvatar(crop: .bust, rig: mood == .calm ? AvatarPose.thumbsup.rig : mood.rig, mood: mood)
+            // In front of the background the user picked: the profile
+            // picture is where a background shows.
+            UserAvatar(crop: .bust, rig: mood == .calm ? AvatarPose.thumbsup.rig : mood.rig, mood: mood, showsBackground: true)
         }
         .background(Theme.Colors.accent.opacity(0.12))
         .clipShape(Circle())

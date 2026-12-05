@@ -109,9 +109,9 @@ struct CelebrationToast: View {
             .accessibilityHidden(true)
     }
 
-    /// What a level-up just unlocked — often several, since a design's
-    /// colours unlock together. One is named; more are counted, because a
-    /// toast listing five tees would be a paragraph, not a toast.
+    /// What a level-up just unlocked — sometimes several designs at once.
+    /// One is named; more are counted, because a toast listing them all
+    /// would be a paragraph, not a toast.
     private var unlockedItems: [WardrobeItem] {
         guard case .levelUp(let level) = celebration else { return [] }
         return WardrobeItem.unlocked(exactlyAt: level)

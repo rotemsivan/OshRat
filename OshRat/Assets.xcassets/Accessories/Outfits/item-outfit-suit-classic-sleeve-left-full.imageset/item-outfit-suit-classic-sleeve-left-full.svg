@@ -1,5 +1,0 @@
-<svg width="90" height="165" viewBox="0 0 360 660" xmlns="http://www.w3.org/2000/svg">
-  <title>OshRat outfit suit-classic: left sleeve</title>
-  <defs><linearGradient id="suit" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#33405F"/><stop offset="100%" stop-color="#1E2740"/></linearGradient></defs>
-  <path d="M118 268 Q97 306 99 364 Q101 396 108 416 L138 412 Q130 392 131 354 Q133 306 148 280 Z" fill="url(#suit)" stroke="#161D33" stroke-width="1.5"/><path d="M106 404 L137 400 L138 413 L108 417 Z" fill="#19203A"/>
-</svg>

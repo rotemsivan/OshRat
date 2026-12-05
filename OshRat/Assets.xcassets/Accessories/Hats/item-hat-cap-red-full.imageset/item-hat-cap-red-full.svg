@@ -1,9 +1,0 @@
-<svg width="90" height="165" viewBox="0 0 360 660" xmlns="http://www.w3.org/2000/svg">
-  <title>OshRat item hat cap red (full)</title>
-  <g transform="translate(0,3) scale(0.9)">
-  <path d="M146 104 C146 60 254 60 254 104 Z" fill="#D64541"/>
-  <path d="M152 104 Q200 98 248 104 Q266 110 258 122 Q200 130 142 122 Q134 110 152 104 Z" fill="#A8302C"/>
-  <path d="M150 100 Q200 108 250 100" fill="none" stroke="#A8302C" stroke-width="2" opacity="0.6"/>
-  <circle cx="200" cy="64" r="6" fill="#A8302C"/>
-  </g>
-</svg>

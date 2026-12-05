@@ -233,6 +233,9 @@
 		5EWARD0100000000000000B1 /* WardrobeItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EWARD0100000000000000F1 /* WardrobeItem.swift */; };
 		5EWARD0100000000000000C1 /* WardrobeItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EWARD0100000000000000F1 /* WardrobeItem.swift */; };
 		5EWARD0100000000000000C2 /* WardrobeItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EWARD0100000000000000F1 /* WardrobeItem.swift */; };
+		5EWARD1000000000000000B1 /* WardrobeArt.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EWARD1000000000000000F1 /* WardrobeArt.swift */; };
+		5EWARD1000000000000000C1 /* WardrobeArt.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EWARD1000000000000000F1 /* WardrobeArt.swift */; };
+		5EWARD1000000000000000C2 /* WardrobeArt.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EWARD1000000000000000F1 /* WardrobeArt.swift */; };
 		5EWARD0200000000000000B1 /* MascotConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EWARD0200000000000000F1 /* MascotConfig.swift */; };
 		5EWARD0300000000000000B1 /* WardrobeService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EWARD0300000000000000F1 /* WardrobeService.swift */; };
 		5EWARD0400000000000000B1 /* UserAvatar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EWARD0400000000000000F1 /* UserAvatar.swift */; };
@@ -472,6 +475,7 @@
 		5ESTREC001000000000000F1 /* StoreRecoveryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoreRecoveryView.swift; sourceTree = "<group>"; };
 		5ESYNCDD01000000000000F1 /* SyncDeduplicator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncDeduplicator.swift; sourceTree = "<group>"; };
 		5EWARD0100000000000000F1 /* WardrobeItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WardrobeItem.swift; sourceTree = "<group>"; };
+		5EWARD1000000000000000F1 /* WardrobeArt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WardrobeArt.swift; sourceTree = "<group>"; };
 		5EWARD0200000000000000F1 /* MascotConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MascotConfig.swift; sourceTree = "<group>"; };
 		5EWARD0300000000000000F1 /* WardrobeService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WardrobeService.swift; sourceTree = "<group>"; };
 		5EWARD0400000000000000F1 /* UserAvatar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserAvatar.swift; sourceTree = "<group>"; };
@@ -717,6 +721,7 @@
 				5ECELB0100000000000000F1 /* Celebration.swift */,
 				5EBREM0100000000000000F1 /* BudgetReminder.swift */,
 				5EWARD0100000000000000F1 /* WardrobeItem.swift */,
+				5EWARD1000000000000000F1 /* WardrobeArt.swift */,
 				5EWARD0200000000000000F1 /* MascotConfig.swift */,
 				5EACHV0200000000000000F1 /* AchievementEvaluator.swift */,
 				5EGAM00200000000000000F1 /* UserProgress.swift */,
@@ -1310,6 +1315,7 @@
 				5EACHV0100000000000000B1 /* Achievement.swift in Sources */,
 				5ECELB0100000000000000B1 /* Celebration.swift in Sources */,
 				5EWARD0100000000000000B1 /* WardrobeItem.swift in Sources */,
+				5EWARD1000000000000000B1 /* WardrobeArt.swift in Sources */,
 				5EWARD0200000000000000B1 /* MascotConfig.swift in Sources */,
 				5EWARD0300000000000000B1 /* WardrobeService.swift in Sources */,
 				5EWARD0400000000000000B1 /* UserAvatar.swift in Sources */,
@@ -1378,6 +1384,7 @@
 				5EACHV0100000000000000C1 /* Achievement.swift in Sources */,
 				5ECELB0100000000000000C1 /* Celebration.swift in Sources */,
 				5EWARD0100000000000000C1 /* WardrobeItem.swift in Sources */,
+				5EWARD1000000000000000C1 /* WardrobeArt.swift in Sources */,
 				5EACHV0200000000000000C1 /* AchievementEvaluator.swift in Sources */,
 				5EFILT0100000000000000C1 /* TransactionFilters.swift in Sources */,
 				5EBLGRP100000000000000C1 /* BudgetLineGroups.swift in Sources */,
@@ -1418,6 +1425,7 @@
 				5EACHV0100000000000000C2 /* Achievement.swift in Sources */,
 				5ECELB0100000000000000C2 /* Celebration.swift in Sources */,
 				5EWARD0100000000000000C2 /* WardrobeItem.swift in Sources */,
+				5EWARD1000000000000000C2 /* WardrobeArt.swift in Sources */,
 				5EACHV0200000000000000C2 /* AchievementEvaluator.swift in Sources */,
 				5ETRSH0100000000000000C2 /* TrashService.swift in Sources */,
 				5EGAMUP0100000000000C2 /* UserProgress.swift in Sources */,

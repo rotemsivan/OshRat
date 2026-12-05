@@ -40,7 +40,7 @@ struct OshRatApp: App {
     /// ```
     /// xcrun simctl launch booted com.oshrat.app.dev -demoScenario saver -demoMonths 24
     /// xcrun simctl launch booted com.oshrat.app.dev -resetStore
-    /// xcrun simctl launch booted com.oshrat.app.dev -demoEquip item-hat-propeller-red
+    /// xcrun simctl launch booted com.oshrat.app.dev -demoEquip item-hat-propeller:red/white
     /// xcrun simctl launch booted com.oshrat.app.dev -demoScenario saver -demoLevel 25
     /// xcrun simctl launch booted com.oshrat.app.dev -hideAdmin
     /// xcrun simctl launch booted com.oshrat.app.dev -demoPayment "42.90,ILS,SHUFERSAL DEAL,Visa 1234"
@@ -54,8 +54,9 @@ struct OshRatApp: App {
     /// (`-hideAdmin` is read by `AdminPanelButton` itself, not here.)
     ///
     /// `-demoEquip` runs after any deploy (which starts the rat bare), so the
-    /// two combine. The item still has to be unlocked at the store's level to
-    /// show — `UserAvatar` hides anything the level hasn't reached.
+    /// two combine. The item (and colour) still has to be unlocked at the
+    /// store's level to show — `UserAvatar` hides anything the level hasn't
+    /// reached.
     ///
     /// Runs as the store opens, before the first window's content is built,
     /// so the first frame already shows the seeded store rather than
@@ -108,12 +109,18 @@ struct OshRatApp: App {
             }
         }
 
-        // Comma-separated, so a whole look can be put on at once:
-        // `-demoEquip item-hat-cowboy-brown,item-outfit-denim-blue`.
-        if let ids = LaunchArguments.value(after: "-demoEquip")?.split(separator: ",") {
+        // Comma-separated, so a whole look can be put on at once, each item
+        // optionally with its colours:
+        // `-demoEquip item-hat-cowboy:brown/black,item-outfit-denim`.
+        // 1.2's colour ids (`item-hat-cap-red`) work too.
+        if let entries = LaunchArguments.value(after: "-demoEquip")?.split(separator: ",") {
             let config = WardrobeService.config(in: context)
-            for item in ids.compactMap({ WardrobeItem.withID(String($0)) }) {
+            for entry in entries {
+                let parts = entry.split(separator: ":", maxSplits: 1).map(String.init)
+                let colors = parts.count > 1 ? parts[1].split(separator: "/").map(String.init) : []
+                guard let (item, legacy) = WardrobeItem.resolve(parts[0]) else { continue }
                 config.setEquippedID(item.id, for: item.slot)
+                config.setColors(ItemColors(main: colors.first ?? legacy, trim: colors.dropFirst().first), for: item.slot)
             }
             try? context.save()
         }

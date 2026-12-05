@@ -25,14 +25,19 @@ import SwiftUI
 ///   centred at y 495 holds all of that.
 /// - `feet` is for shoes, which span y≈540–586: zoom 3 (a 120-wide square)
 ///   centred at y 560.
+/// - `paw` is for a prop, in the right paw at (241, 432): zoom 2.2 (a
+///   164-wide square) centred on it.
+///
+/// And one more on the bust, `scene`, for a background tile: zoom 1, the
+/// whole width, centred at y 260.
 enum AvatarFraming {
-    case head, headroom, torso, legs, feet
+    case head, headroom, torso, legs, feet, paw, scene
 
     /// The canvas this framing crops.
     var crop: AvatarCrop {
         switch self {
-        case .head, .headroom, .torso: return .bust
-        case .legs, .feet:             return .fullBody
+        case .head, .headroom, .torso, .scene: return .bust
+        case .legs, .feet, .paw:               return .fullBody
         }
     }
 
@@ -43,6 +48,8 @@ enum AvatarFraming {
         case .torso:    return 1
         case .legs:     return 1.8
         case .feet:     return 3
+        case .paw:      return 2.2
+        case .scene:    return 1
         }
     }
 
@@ -54,7 +61,15 @@ enum AvatarFraming {
         case .torso:    return 280
         case .legs:     return 495
         case .feet:     return 560
+        case .paw:      return 420
+        case .scene:    return 260
         }
+    }
+
+    /// The canvas x that lands on the portrait's centre: the middle, except
+    /// for the paw.
+    var centreX: CGFloat? {
+        self == .paw ? 241 : nil
     }
 }
 
@@ -85,7 +100,10 @@ struct AvatarPortrait<Content: View>: View {
                     )
                     // Shift the art so `centreY` sits on the frame's centre,
                     // from the art's own centre (half the canvas height).
-                    .offset(y: (canvas.height / 2 - framing.centreY) / canvas.width * diameter * framing.zoom)
+                    .offset(
+                        x: framing.centreX.map { (canvas.width / 2 - $0) / canvas.width * diameter * framing.zoom } ?? 0,
+                        y: (canvas.height / 2 - framing.centreY) / canvas.width * diameter * framing.zoom
+                    )
             }
             .clipped()
     }

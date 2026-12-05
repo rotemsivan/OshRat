@@ -20,14 +20,15 @@ enum AvatarCrop {
 /// drawn *inside* the group, so a sleeve, a pant leg or a shoe takes exactly
 /// its limb's rotation. Back to front:
 ///
-///     background
-///     → left leg (leg, pant leg, shoe) → right leg        full body only
-///     → body → pants' hips → top's torso
-///     → left arm (arm, sleeve) → right arm
-///     → head → glasses → hat → prop
+///     background (only with `showsBackground`)
+///     → tail → left leg (leg, pant leg, shoe) → right leg   full body only
+///     → body → pants' hips → top's torso → top's collar → neckwear
+///     → left arm (arm, sleeve) → right arm (arm, sleeve, prop)
+///     → head → hat's shadow → glasses → hat
 ///
 /// The legs sit behind the body so the hips hide their tops at any angle;
-/// glasses sit under the hat so a brim can overlap the frames.
+/// glasses sit under the hat so a brim can overlap the frames; the prop is
+/// in the right paw, so it swings with a wave.
 ///
 /// Every layer is on the same canvas and scaled to fit the same frame, which
 /// is all it takes for them to register. The wardrobe's tiles use this
@@ -35,41 +36,48 @@ enum AvatarCrop {
 struct AvatarLayers: View {
     let crop: AvatarCrop
     let rig: AvatarRig
-    /// Equipped item per slot. Ids with no catalogue entry are skipped.
-    let equipped: [WardrobeSlot: String]
+    /// What's worn, in which colours.
+    let look: AvatarLook
     /// The face. Only the bust has mood faces (`Scripts/make_mood_faces.py`);
     /// the full body always wears the calm one.
     var mood: MascotMood = .calm
+    /// Draw the worn background behind the rat — only where the rat has room
+    /// around it (the wardrobe, the profile picture).
+    var showsBackground = false
 
-    init(crop: AvatarCrop, pose: AvatarPose = .base, equipped: [WardrobeSlot: String], mood: MascotMood = .calm) {
-        self.init(crop: crop, rig: pose.rig, equipped: equipped, mood: mood)
+    init(crop: AvatarCrop, pose: AvatarPose = .base, look: AvatarLook, mood: MascotMood = .calm, showsBackground: Bool = false) {
+        self.init(crop: crop, rig: pose.rig, look: look, mood: mood, showsBackground: showsBackground)
     }
 
-    init(crop: AvatarCrop, rig: AvatarRig, equipped: [WardrobeSlot: String], mood: MascotMood = .calm) {
+    init(crop: AvatarCrop, rig: AvatarRig, look: AvatarLook, mood: MascotMood = .calm, showsBackground: Bool = false) {
         self.crop = crop
         self.rig = rig
-        self.equipped = equipped
+        self.look = look
         self.mood = mood
+        self.showsBackground = showsBackground
     }
 
     var body: some View {
-        let items = equipped.compactMapValues { WardrobeItem.withID($0) }
         ZStack {
-            bodyLayer(.background, items)
+            if showsBackground {
+                item(.background)
+            }
             if crop == .fullBody {
                 part("tail")
-                leg(.left, items)
-                leg(.right, items)
+                leg(.left)
+                leg(.right)
             }
             part("body")
-            bodyLayer(.pants, items)
-            bodyLayer(.outfit, items)
-            arm(.left, items)
-            arm(.right, items)
+            item(.pants, "hips")
+            item(.outfit, "torso")
+            item(.outfit, "collar")
+            item(.neck)
+            arm(.left)
+            arm(.right)
             part(crop == .bust ? "head\(mood.headSuffix)" : "head")
-            bodyLayer(.glasses, items)
-            bodyLayer(.hat, items)
-            bodyLayer(.prop, items)
+            item(.hat, "shadow")
+            item(.glasses)
+            item(.hat)
         }
         .aspectRatio(crop.aspectRatio, contentMode: .fit)
         // The pivots are canvas coordinates measured from the left, and the
@@ -81,19 +89,24 @@ struct AvatarLayers: View {
 
     // MARK: - Limbs
 
-    private func arm(_ side: LimbSide, _ items: [WardrobeSlot: WardrobeItem]) -> some View {
+    /// An arm with its sleeve — and, in the right paw, the prop, so it
+    /// swings with a wave.
+    private func arm(_ side: LimbSide) -> some View {
         ZStack {
             part("arm-\(side.rawValue)")
-            limbLayer(.outfit, side, items)
+            item(.outfit, "sleeve-\(side.rawValue)")
+            if side == .right {
+                item(.prop)
+            }
         }
         .rotationEffect(rig.arm(side), anchor: crop.armPivot(side))
     }
 
-    private func leg(_ side: LimbSide, _ items: [WardrobeSlot: WardrobeItem]) -> some View {
+    private func leg(_ side: LimbSide) -> some View {
         ZStack {
             part("leg-\(side.rawValue)")
-            limbLayer(.pants, side, items)
-            limbLayer(.shoes, side, items)
+            item(.pants, "leg-\(side.rawValue)")
+            item(.shoes, side.rawValue)
         }
         .rotationEffect(rig.leg(side), anchor: crop.legPivot(side))
     }
@@ -104,17 +117,20 @@ struct AvatarLayers: View {
         layer(named: "\(crop.rigPrefix)-\(name)")
     }
 
+    /// Every channel the worn item has for `part`, tinted: the `main` and
+    /// `trim` layers are drawn in greys and multiplied by the picked colours
+    /// (`Scripts/wardrobe_art/kit.py`); `ink` is final colour.
     @ViewBuilder
-    private func bodyLayer(_ slot: WardrobeSlot, _ items: [WardrobeSlot: WardrobeItem]) -> some View {
-        if let name = items[slot]?.bodyAssetName(on: crop.canvas) {
-            layer(named: name)
-        }
-    }
-
-    @ViewBuilder
-    private func limbLayer(_ slot: WardrobeSlot, _ side: LimbSide, _ items: [WardrobeSlot: WardrobeItem]) -> some View {
-        if let name = items[slot]?.limbAssetName(side, on: crop.canvas) {
-            layer(named: name)
+    private func item(_ slot: WardrobeSlot, _ part: String = "") -> some View {
+        if let item = look.items[slot], slot.isDrawn(on: crop.canvas) {
+            ForEach(item.channels(part), id: \.self) { channel in
+                let image = layer(named: item.assetName(part, channel, on: crop.canvas))
+                if let color = look.color(slot, channel) {
+                    image.colorMultiply(Color(avatarHex: color.hex))
+                } else {
+                    image
+                }
+            }
         }
     }
 
@@ -122,6 +138,62 @@ struct AvatarLayers: View {
         Image(name)
             .resizable()
             .scaledToFit()
+    }
+}
+
+/// What the rat wears and in which colours, resolved to catalogue values.
+/// Plain data, so `ImageRenderer` (the widget, the share card) can draw it
+/// with no store at hand. Game data only: nothing here could carry an amount.
+struct AvatarLook: Equatable {
+    var items: [WardrobeSlot: WardrobeItem] = [:]
+    /// Picked colours per slot; `nil` parts fall back to the item's defaults.
+    var colors: [WardrobeSlot: ItemColors] = [:]
+
+    static let bare = AvatarLook()
+
+    /// The bare rat in `item` — a wardrobe tile's preview.
+    static func trying(_ item: WardrobeItem?, colors: ItemColors = ItemColors()) -> AvatarLook {
+        var look = AvatarLook()
+        if let item {
+            look.items[item.slot] = item
+            look.colors[item.slot] = colors
+        }
+        return look
+    }
+
+    /// The palette colour an item's channel is drawn in; `nil` for ink.
+    func color(_ slot: WardrobeSlot, _ channel: WardrobeChannel) -> WardrobeColor? {
+        guard let item = items[slot] else { return nil }
+        let picked = colors[slot] ?? ItemColors()
+        let main = WardrobePalette.clothing(picked.main ?? item.defaultMain)
+        switch channel {
+        case .main: return main
+        case .trim: return WardrobePalette.clothing(picked.trim ?? item.defaultTrim) ?? main
+        case .ink:  return nil
+        }
+    }
+
+    /// A string that changes whenever the drawing would — the widget digest
+    /// compares it to decide whether the rat needs redrawing.
+    var key: String {
+        WardrobeSlot.allCases.compactMap { slot -> String? in
+            guard let item = items[slot] else { return nil }
+            let c = colors[slot] ?? ItemColors()
+            return "\(item.id):\(c.main ?? ""):\(c.trim ?? "")"
+        }
+        .joined(separator: ",")
+    }
+}
+
+extension Color {
+    /// A palette colour (0xRRGGBB, sRGB).
+    init(avatarHex hex: UInt32) {
+        self.init(
+            .sRGB,
+            red: Double((hex >> 16) & 0xFF) / 255,
+            green: Double((hex >> 8) & 0xFF) / 255,
+            blue: Double(hex & 0xFF) / 255
+        )
     }
 }
 
@@ -137,60 +209,71 @@ struct UserAvatar: View {
     var rig: AvatarRig = .rest
     /// Only the greeting and the profile picture pass one (`MascotMood`).
     var mood: MascotMood = .calm
+    var showsBackground = false
 
     @Query(sort: \MascotConfig.createdAt, order: .forward)
     private var configs: [MascotConfig]
     @Query(sort: \UserProgress.createdAt, order: .forward)
     private var progressRows: [UserProgress]
 
-    init(crop: AvatarCrop = .bust, pose: AvatarPose = .base, mood: MascotMood = .calm) {
-        self.crop = crop
-        self.rig = pose.rig
-        self.mood = mood
+    init(crop: AvatarCrop = .bust, pose: AvatarPose = .base, mood: MascotMood = .calm, showsBackground: Bool = false) {
+        self.init(crop: crop, rig: pose.rig, mood: mood, showsBackground: showsBackground)
     }
 
     /// For a caller animating the limbs itself.
-    init(crop: AvatarCrop = .bust, rig: AvatarRig, mood: MascotMood = .calm) {
+    init(crop: AvatarCrop = .bust, rig: AvatarRig, mood: MascotMood = .calm, showsBackground: Bool = false) {
         self.crop = crop
         self.rig = rig
         self.mood = mood
+        self.showsBackground = showsBackground
     }
 
     var body: some View {
-        let equipped = equipped
-        AvatarLayers(crop: crop, rig: rig, equipped: equipped, mood: mood)
+        let look = Self.visibleLook(config: configs.first, level: progressRows.first?.level ?? 1)
+        AvatarLayers(crop: crop, rig: rig, look: look, mood: mood, showsBackground: showsBackground)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(accessibilityLabel(for: equipped)))
+            .accessibilityLabel(Text(accessibilityLabel(for: look)))
     }
 
-    /// The config's picks, minus anything the current level no longer
-    /// unlocks — which can only happen if the ladder is rebalanced upward,
-    /// and then the rat quietly takes the item off rather than wearing
-    /// something the wardrobe shows as locked.
-    private var equipped: [WardrobeSlot: String] {
-        Self.visibleEquipment(config: configs.first, level: progressRows.first?.level ?? 1)
-    }
-
-    /// The same rule for a caller with no store in its environment — the
-    /// share card is drawn by `ImageRenderer`, which can't run a `@Query`.
-    static func visibleEquipment(config: MascotConfig?, level: Int) -> [WardrobeSlot: String] {
-        guard let config else { return [:] }
-        var result: [WardrobeSlot: String] = [:]
+    /// The config, resolved: 1.2's colour items read as their design and
+    /// colour, and anything the current level doesn't unlock — an item or a
+    /// colour — quietly left off, which can only happen if the ladder is
+    /// rebalanced upward. For callers with no store in their environment
+    /// (`ImageRenderer`), too.
+    static func visibleLook(config: MascotConfig?, level: Int) -> AvatarLook {
+        var look = AvatarLook()
+        guard let config else { return look }
         for slot in WardrobeSlot.allCases {
-            if let id = config.equippedID(for: slot),
-               let item = WardrobeItem.withID(id),
-               item.isUnlocked(atLevel: level) {
-                result[slot] = id
-            }
+            guard let stored = config.equippedID(for: slot),
+                  let (item, legacyColor) = WardrobeItem.resolve(stored),
+                  item.isUnlocked(atLevel: level)
+            else { continue }
+            look.items[slot] = item
+            var colors = config.colors(for: slot)
+            if colors.main == nil { colors.main = legacyColor }
+            colors.main = allowed(colors.main, on: item, level: level)
+            colors.trim = allowed(colors.trim, on: item, level: level)
+            look.colors[slot] = colors
         }
-        return result
+        return look
+    }
+
+    private static func allowed(_ id: String?, on item: WardrobeItem, level: Int) -> String? {
+        guard let color = WardrobePalette.clothing(id), level >= item.unlockLevel(of: color) else { return nil }
+        return color.id
     }
 
     /// Names only what this crop shows — a bust can't be wearing shoes.
-    private func accessibilityLabel(for equipped: [WardrobeSlot: String]) -> String {
-        let names = WardrobeSlot.allCases
-            .filter { $0.isDrawn(on: crop.canvas) }
-            .compactMap { equipped[$0].flatMap { WardrobeItem.withID($0) }?.name }
+    private func accessibilityLabel(for look: AvatarLook) -> String {
+        let names = WardrobeSlot.tabOrder
+            .filter { $0 != .background && $0.isDrawn(on: crop.canvas) }
+            .compactMap { slot -> String? in
+                guard let item = look.items[slot] else { return nil }
+                if item.hasMain, let color = look.color(slot, .main) {
+                    return "\(item.name) בצבע \(color.name)"
+                }
+                return item.name
+            }
         guard !names.isEmpty else { return String(localized: "העכבר שלך") }
         return String(localized: "העכבר שלך, עם \(names.formatted(.list(type: .and)))")
     }
