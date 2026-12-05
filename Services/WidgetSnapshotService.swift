@@ -27,7 +27,7 @@ enum WidgetSnapshotService {
         guard WidgetSnapshotStore.directory != nil else { return }
         let snapshot = makeSnapshot(in: context, now: now)
         let previous = WidgetSnapshotStore.load()
-        let imagesMissing = Set(snapshot.moments.map(\.mood)).contains { mood in
+        let imagesMissing = moodsToDraw(for: snapshot).contains { mood in
             guard let url = WidgetSnapshotStore.ratImageURL(mood: mood) else { return false }
             return !FileManager.default.fileExists(atPath: url.path())
         }
@@ -222,6 +222,14 @@ enum WidgetSnapshotService {
 
     // MARK: - Drawing the rat
 
+    /// Every mood the digest's moments use, plus calm, always: a stale digest
+    /// and the not-set-up invitation both show the calm rat
+    /// (`RatWidgetEntry.mood`), and it must be there in today's outfit, not
+    /// missing or left over from an older look.
+    private static func moodsToDraw(for snapshot: WidgetSnapshot) -> Set<String> {
+        Set(snapshot.moments.map(\.mood)).union([MascotMood.calm.rawValue])
+    }
+
     /// What the rat wears, read without creating anything:
     /// `WardrobeService.config` inserts a row when there's none, which isn't
     /// for a pass that runs as the app goes to the background.
@@ -239,9 +247,7 @@ enum WidgetSnapshotService {
         let level = snapshot.level
         let look = look(in: context, level: level)
         let framing: AvatarFraming = look.items[.hat] == nil ? .head : .headroom
-        let moods = Set(snapshot.moments.map(\.mood)).compactMap { MascotMood(rawValue: $0) }
-        // Not set up yet: still draw the calm rat, so the invitation has a face.
-        for mood in moods.isEmpty ? [.calm] : moods {
+        for mood in moodsToDraw(for: snapshot).compactMap({ MascotMood(rawValue: $0) }) {
             let renderer = ImageRenderer(content:
                 AvatarPortrait(diameter: portraitDiameter, framing: framing) {
                     AvatarLayers(crop: .bust, rig: mood.rig, look: look, mood: mood)
