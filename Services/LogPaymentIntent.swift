@@ -1,5 +1,6 @@
 import AppIntents
 import Foundation
+import UserNotifications
 
 /// "רישום תשלום" — the Shortcuts action behind logging Apple Pay payments.
 ///
@@ -104,7 +105,18 @@ struct LogPaymentIntent: AppIntent {
         // Without the shared container the app would never see a payment
         // saved here (the extension's own defaults are private to it).
         guard PaymentInbox.isShared else { throw LogPaymentError.notSaved }
-        PaymentInbox.append(payment)
+        switch PaymentInbox.deliver(payment) {
+        case .ignoredEmpty:
+            // Nothing to log and nothing to tell: the setup is known to work,
+            // so this is the same tap running twice, or one with no payment
+            // behind it (see `PaymentInbox.deliver`).
+            return .result()
+        case .queued(let replaced):
+            if !replaced.isEmpty {
+                UNUserNotificationCenter.current()
+                    .removeDeliveredNotifications(withIdentifiers: replaced.map(\.uuidString))
+            }
+        }
         // The payment is saved either way. If its notification can't be
         // shown, fail loudly: Shortcuts shows a thrown error's message as a
         // banner, which beats a payment waiting where nobody knows to look.

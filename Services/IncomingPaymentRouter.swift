@@ -74,7 +74,7 @@ final class IncomingPaymentRouter {
     /// running in the extension, where this object doesn't exist; the
     /// Darwin notification brings that payment here.)
     func receive(_ payment: PaymentPrefill) {
-        PaymentInbox.append(payment)
+        PaymentInbox.deliver(payment)
         reload()
     }
 

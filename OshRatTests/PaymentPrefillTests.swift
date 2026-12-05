@@ -194,7 +194,7 @@ struct PaymentPrefillTests {
 
         router.receive(PaymentPrefill(amount: 10, merchant: "Stale", receivedAt: now.addingTimeInterval(-PaymentPrefill.freshness - 1)))
         router.receive(PaymentPrefill(amount: 10, merchant: "A", receivedAt: now))
-        router.receive(PaymentPrefill(amount: 20, merchant: "B", receivedAt: now))
+        router.receive(PaymentPrefill(amount: 20, merchant: "B", receivedAt: now.addingTimeInterval(1)))
         #expect(router.pending?.merchant == "Stale")
         #expect(router.take(now: now)?.merchant == "A")
         #expect(router.pending?.merchant == "B")
@@ -243,7 +243,7 @@ struct PaymentPrefillTests {
         while router.take(now: now) != nil {}
 
         router.receive(PaymentPrefill(amount: 10, merchant: "A", receivedAt: now))
-        router.receive(PaymentPrefill(amount: 20, merchant: "B", receivedAt: now))
+        router.receive(PaymentPrefill(amount: 20, merchant: "B", receivedAt: now.addingTimeInterval(1)))
         while router.take(now: now) != nil {}
         #expect(router.lastReceived?.merchant == "B")
     }
@@ -262,7 +262,7 @@ struct PaymentPrefillTests {
 
         router.receive(PaymentPrefill(amount: 10, merchant: "Seen", receivedAt: now))
         // Written as the extension writes, behind the router's back.
-        PaymentInbox.append(PaymentPrefill(amount: 20, merchant: "Unseen", receivedAt: now))
+        PaymentInbox.deliver(PaymentPrefill(amount: 20, merchant: "Unseen", receivedAt: now.addingTimeInterval(1)))
 
         let requests = router.presentationRequests
         #expect(router.take(now: now)?.merchant == "Seen")
@@ -285,7 +285,7 @@ struct PaymentPrefillTests {
         while router.take(now: now) != nil {}
 
         let alreadyShared = PaymentPrefill(amount: 20, merchant: "Shared", receivedAt: now)
-        PaymentInbox.append(alreadyShared)
+        PaymentInbox.deliver(alreadyShared)
         let stranded = [
             PaymentPrefill(amount: 10, merchant: "Old", receivedAt: now.addingTimeInterval(-60)),
             alreadyShared,  // both places: kept once
@@ -295,6 +295,62 @@ struct PaymentPrefillTests {
         PaymentInbox.migrateFromAppDefaultsIfNeeded()
         #expect(PaymentInbox.load().map(\.merchant) == ["Old", "Shared"])
         #expect(UserDefaults.standard.data(forKey: "pendingPayments") == nil)
+        router.reload()
+    }
+
+    /// The bug that lost payments: a change that read the queue, then wrote
+    /// the whole of it back, erased a payment the other process saved in
+    /// between. Each payment is its own file now, and a change only touches
+    /// the ones it changed.
+    @Test func aPaymentSavedDuringAnotherChangeIsNotErased() {
+        let router = IncomingPaymentRouter.shared
+        defer { router.removeExpired(now: .distantFuture) }
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        while router.take(now: now) != nil {}
+
+        router.receive(PaymentPrefill(amount: 10, merchant: "A", receivedAt: now))
+        PaymentInbox.update { queue in
+            // The other process delivers while this change is underway.
+            PaymentInbox.deliver(PaymentPrefill(amount: 20, merchant: "B", receivedAt: now.addingTimeInterval(1)))
+            queue.removeAll { $0.merchant == "A" }
+        }
+        #expect(PaymentInbox.load().map(\.merchant) == ["B"])
+        router.reload()
+    }
+
+    /// Once a payment with details has arrived, the setup works: an empty
+    /// delivery is the same tap running twice (or a tap with no payment) and
+    /// isn't queued. A duplicate right after doesn't even replace the last
+    /// delivery; a lone empty one later does, so a broken setup still shows.
+    @Test func anEmptyDeliveryAfterAWorkingOneIsNotQueued() {
+        let router = IncomingPaymentRouter.shared
+        defer { router.removeExpired(now: .distantFuture) }
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        while router.take(now: now) != nil {}
+
+        #expect(PaymentInbox.deliver(PaymentPrefill(amount: 30, merchant: "Cafe", receivedAt: now)) == .queued(replaced: []))
+        #expect(PaymentInbox.deliver(PaymentPrefill(amount: nil, merchant: nil, receivedAt: now.addingTimeInterval(5))) == .ignoredEmpty)
+        #expect(PaymentInbox.lastReceived()?.merchant == "Cafe")
+        #expect(PaymentInbox.deliver(PaymentPrefill(amount: nil, merchant: nil, receivedAt: now.addingTimeInterval(3_600))) == .ignoredEmpty)
+        #expect(PaymentInbox.lastReceived()?.receivedAnything == false)
+        #expect(PaymentInbox.load().map(\.merchant) == ["Cafe"])
+        router.reload()
+    }
+
+    /// Before the setup has ever worked an empty payment is queued (its
+    /// notification says to check the setup), but if the same tap's detailed
+    /// run follows, it replaces the empty one.
+    @Test func aDetailedRunReplacesTheEmptyOneJustBeforeIt() {
+        let router = IncomingPaymentRouter.shared
+        defer { router.removeExpired(now: .distantFuture) }
+        let now = Date(timeIntervalSince1970: 1_900_000_000)
+        while router.take(now: now) != nil {}
+        PaymentInbox.forgetDeliveries()
+
+        let empty = PaymentPrefill(amount: nil, merchant: nil, receivedAt: now)
+        #expect(PaymentInbox.deliver(empty) == .queued(replaced: []))
+        #expect(PaymentInbox.deliver(PaymentPrefill(amount: 12, merchant: "Shop", receivedAt: now.addingTimeInterval(2))) == .queued(replaced: [empty.id]))
+        #expect(PaymentInbox.load().map(\.merchant) == ["Shop"])
         router.reload()
     }
 

@@ -6,23 +6,45 @@ import Foundation
 /// `LogPaymentIntent` is compiled into the app *and* the App Intents
 /// extension (`OshRatIntents`). The system runs it in the app when the app
 /// is already running, and in the small extension process when it isn't —
-/// the usual case at the till, and the one that used to fail when it meant
-/// cold-launching the whole app. Whichever process runs it writes here, and
+/// the usual case at the till. Whichever process runs it writes here, and
 /// the app reads here (`IncomingPaymentRouter`).
 ///
-/// **Two processes, one queue**, so every change re-reads the stored queue,
-/// applies itself, and writes it back (`update`). Writing a copy held in
-/// memory would erase a payment the other process appended meanwhile. And
-/// each write rings a Darwin notification (`changed`), which the app
-/// listens for, so a payment the extension saves while the app is open
-/// shows up at once.
+/// **One file per payment** (`Payments/<id>.json`), not one list. The queue
+/// used to be a single JSON array in the group's `UserDefaults`, and every
+/// change was read, change, write back. Two writers at once lost one write:
+/// the Wallet automation can run twice for one tap (once with the details,
+/// once without), the two runs overlap, and whichever saved last erased the
+/// other. That showed up as a payment whose notification arrived but whose
+/// sheet never did, and as the stray empty payment that took its place.
+/// `UserDefaults` also caches per process, so an app reading a stale copy
+/// and writing it back could erase what the extension had just saved. With
+/// a file each, adding a payment never touches another one, and `update`
+/// only rewrites or deletes the payments it changed.
+///
+/// Each write rings a Darwin notification (`changed`), which the app listens
+/// for, so a payment the extension saves while the app is open shows up at
+/// once.
 ///
 /// The group is per app variant, like everything else per-app
 /// (`APP_GROUP` → `OshRatAppGroup`: `group.com.oshrat.app` /
 /// `group.com.oshrat.app.dev`).
 enum PaymentInbox {
-    private static let queueKey = "pendingPayments"
-    private static let lastReceivedKey = "lastReceivedPayment"
+    /// The old `UserDefaults` keys, read once by `migrateFromAppDefaultsIfNeeded`.
+    private static let legacyQueueKey = "pendingPayments"
+    private static let legacyLastReceivedKey = "lastReceivedPayment"
+
+    private static let lastReceivedFile = "last-received.json"
+    private static let lastDetailedFile = "last-detailed.json"
+
+    /// How long after a payment that brought details an empty one counts as
+    /// "the setup works, this tap just had nothing to say" (`deliver`).
+    static let emptyAfterDetailedWindow: TimeInterval = 30 * 24 * 60 * 60
+
+    /// How soon after a detailed delivery an empty one is taken as the same
+    /// tap firing twice. Inside it, the empty one doesn't replace the
+    /// detailed one as `lastReceived`, so the setup check doesn't flip to
+    /// "nothing arrived" over a duplicate.
+    static let duplicateWindow: TimeInterval = 10 * 60
 
     /// This variant's App Group, from Info.plist. `nil` only if the key is
     /// missing.
@@ -33,20 +55,31 @@ enum PaymentInbox {
         return id
     }()
 
-    /// Whether this process can really reach the shared container. Without
-    /// the entitlement `UserDefaults(suiteName:)` still hands back defaults
-    /// — private to the process, which the other one never sees — so it's
-    /// checked through the container instead.
-    static var isShared: Bool {
-        guard let groupID else { return false }
-        return FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: groupID) != nil
+    private static var groupContainer: URL? {
+        guard let groupID else { return nil }
+        return FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: groupID)
     }
 
-    /// The shared defaults, or this process's own when there's no group
-    /// (the app then works exactly as it did before the extension).
-    private static var defaults: UserDefaults {
-        guard isShared, let groupID, let shared = UserDefaults(suiteName: groupID) else { return .standard }
-        return shared
+    /// Whether this process can really reach the shared container. Without
+    /// the entitlement there's no container, and a payment saved here would
+    /// be private to the process that saved it.
+    static var isShared: Bool { groupContainer != nil }
+
+    /// The folder that holds everything: in the group, or in this process's
+    /// own Application Support when there's no group (the app then works
+    /// alone, as it did before the extension).
+    private static var directory: URL? {
+        let base = groupContainer
+            ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+        guard let folder = base?.appending(path: "Payments", directoryHint: .isDirectory) else { return nil }
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder
+    }
+
+    /// The group's `UserDefaults`, only for moving the old queue out.
+    private static var legacyGroupDefaults: UserDefaults? {
+        guard isShared, let groupID else { return nil }
+        return UserDefaults(suiteName: groupID)
     }
 
     /// The Darwin notification every write posts. Darwin names are global
@@ -56,41 +89,147 @@ enum PaymentInbox {
 
     // MARK: Reading
 
-    /// Waiting payments, oldest first.
+    /// Waiting payments, oldest first. A file that can't be read is skipped
+    /// rather than taking the rest down with it.
     static func load() -> [PaymentPrefill] {
-        guard let data = defaults.data(forKey: queueKey),
-              let payments = try? JSONDecoder().decode([PaymentPrefill].self, from: data)
+        guard let directory,
+              let files = try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
         else { return [] }
-        return payments
+        return files
+            .filter { UUID(uuidString: $0.deletingPathExtension().lastPathComponent) != nil }
+            .compactMap { read(PaymentPrefill.self, at: $0) }
+            .sorted { ($0.receivedAt, $0.id.uuidString) < ($1.receivedAt, $1.id.uuidString) }
     }
 
     /// The newest payment delivered, kept after it leaves the queue — the
     /// setup screen's live check.
     static func lastReceived() -> PaymentPrefill? {
-        guard let data = defaults.data(forKey: lastReceivedKey) else { return nil }
-        return try? JSONDecoder().decode(PaymentPrefill.self, from: data)
+        directory.flatMap { read(PaymentPrefill.self, at: $0.appending(path: lastReceivedFile)) }
+    }
+
+    /// The newest delivery that brought any detail at all.
+    static func lastDetailed() -> PaymentPrefill? {
+        directory.flatMap { read(PaymentPrefill.self, at: $0.appending(path: lastDetailedFile)) }
     }
 
     // MARK: Writing
 
-    /// A payment the automation just delivered: queued at the back, and
-    /// remembered as the last one received.
-    static func append(_ payment: PaymentPrefill) {
-        defaults.set(try? JSONEncoder().encode(payment), forKey: lastReceivedKey)
-        update { $0.append(payment) }
+    /// What `deliver` did with a payment.
+    enum Delivery: Equatable {
+        /// Queued: it comes up for logging and deserves a notification.
+        /// `replaced` are empty payments from the same tap that arrived just
+        /// before it and were removed, whose notifications should go too.
+        case queued(replaced: [UUID])
+        /// Recorded for the setup check only (see `deliver`).
+        case ignoredEmpty
     }
 
-    /// Re-reads the queue, changes it, writes it back, and returns what it
-    /// wrote — the one way to change it, see the type's note.
+    /// A payment the automation just delivered.
+    ///
+    /// **An empty one is dropped once the setup is known to work** — when a
+    /// payment with details arrived in the last `emptyAfterDetailedWindow`.
+    /// The automation then demonstrably reads the payment, so a delivery
+    /// with nothing in it is the automation running twice for one tap, or a
+    /// tap that has no payment details (a transit gate, a pass). Queued, it
+    /// was a blank sheet to dismiss. It's still recorded as the last
+    /// delivery (outside the duplicate window), so if the setup really does
+    /// break, the setup check and Settings say so.
+    ///
+    /// Before the first detailed payment, an empty one *is* queued: it's how
+    /// a setup slip is noticed, and its notification says to check it.
+    @discardableResult
+    static func deliver(_ payment: PaymentPrefill) -> Delivery {
+        if payment.receivedAnything {
+            write(payment, to: lastDetailedFile)
+            write(payment, to: lastReceivedFile)
+            // The same tap's empty run, if it got here first.
+            var replaced: [UUID] = []
+            update { queue in
+                let duplicates = queue.filter {
+                    !$0.receivedAnything && !$0.isSkipped
+                        && abs($0.receivedAt.timeIntervalSince(payment.receivedAt)) <= duplicateWindow
+                }
+                replaced = duplicates.map(\.id)
+                queue.removeAll { replaced.contains($0.id) }
+            }
+            append(payment)
+            return .queued(replaced: replaced)
+        }
+        let lastDetailed = lastDetailed()
+        let sinceDetailed = lastDetailed.map { payment.receivedAt.timeIntervalSince($0.receivedAt) }
+        if let sinceDetailed, sinceDetailed < emptyAfterDetailedWindow {
+            if abs(sinceDetailed) > duplicateWindow {
+                write(payment, to: lastReceivedFile)
+                notifyChanged()
+            }
+            return .ignoredEmpty
+        }
+        write(payment, to: lastReceivedFile)
+        append(payment)
+        return .queued(replaced: [])
+    }
+
+    /// Adds a payment to the queue as a file of its own, touching no other.
+    private static func append(_ payment: PaymentPrefill) {
+        guard let directory else { return }
+        write(payment, at: fileURL(for: payment.id, in: directory))
+        notifyChanged()
+    }
+
+    /// Changes the queue and returns what it holds afterwards — the one way
+    /// to change waiting payments. Only the payments the change touched are
+    /// written or deleted, so one another process added meanwhile survives.
     @discardableResult
     static func update(_ change: (inout [PaymentPrefill]) -> Void) -> [PaymentPrefill] {
-        var queue = load()
-        change(&queue)
-        if let data = try? JSONEncoder().encode(queue) {
-            defaults.set(data, forKey: queueKey)
+        guard let directory else { return [] }
+        let before = load()
+        var after = before
+        change(&after)
+
+        let beforeByID = Dictionary(before.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let keptIDs = Set(after.map(\.id))
+        var changed = false
+        for payment in after where beforeByID[payment.id] != payment {
+            write(payment, at: fileURL(for: payment.id, in: directory))
+            changed = true
         }
-        notifyChanged()
-        return queue
+        for payment in before where !keptIDs.contains(payment.id) {
+            try? FileManager.default.removeItem(at: fileURL(for: payment.id, in: directory))
+            changed = true
+        }
+        if changed { notifyChanged() }
+        return changed ? load() : before
+    }
+
+    /// Forgets the last deliveries, as a fresh install has none. For the
+    /// tests, which run inside the dev app and share its folder.
+    static func forgetDeliveries() {
+        guard let directory else { return }
+        for name in [lastReceivedFile, lastDetailedFile] {
+            try? FileManager.default.removeItem(at: directory.appending(path: name))
+        }
+    }
+
+    // MARK: Files
+
+    private static func fileURL(for id: UUID, in directory: URL) -> URL {
+        directory.appending(path: "\(id.uuidString).json")
+    }
+
+    private static func write(_ payment: PaymentPrefill, to name: String) {
+        guard let directory else { return }
+        write(payment, at: directory.appending(path: name))
+    }
+
+    /// Atomic, so the other process never reads half a file.
+    private static func write(_ payment: PaymentPrefill, at url: URL) {
+        guard let data = try? JSONEncoder().encode(payment) else { return }
+        try? data.write(to: url, options: .atomic)
+    }
+
+    private static func read<T: Decodable>(_ type: T.Type, at url: URL) -> T? {
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode(type, from: data)
     }
 
     private static func notifyChanged() {
@@ -102,26 +241,29 @@ enum PaymentInbox {
 
     // MARK: Moving in
 
-    /// Brings payments saved before the App Group existed — in the app's own
-    /// defaults — into the shared ones, once. Merged by id, so a payment the
-    /// extension already wrote isn't lost or doubled.
+    /// Brings payments saved by earlier builds into the files, once: the
+    /// queue that lived in the group's `UserDefaults` (1.1.1–1.2.1) and the
+    /// one in the app's own defaults before the App Group existed. Merged by
+    /// id, so a payment already on disk isn't doubled.
     static func migrateFromAppDefaultsIfNeeded() {
-        guard isShared else { return }
-        let old = UserDefaults.standard
-        if let data = old.data(forKey: queueKey),
-           let stranded = try? JSONDecoder().decode([PaymentPrefill].self, from: data) {
-            update { queue in
-                let known = Set(queue.map(\.id))
-                queue = (stranded.filter { !known.contains($0.id) } + queue)
-                    .sorted { $0.receivedAt < $1.receivedAt }
+        guard let directory else { return }
+        for defaults in [legacyGroupDefaults, UserDefaults.standard].compactMap({ $0 }) {
+            if let data = defaults.data(forKey: legacyQueueKey),
+               let stranded = try? JSONDecoder().decode([PaymentPrefill].self, from: data) {
+                let known = Set(load().map(\.id))
+                for payment in stranded where !known.contains(payment.id) {
+                    write(payment, at: fileURL(for: payment.id, in: directory))
+                }
+                defaults.removeObject(forKey: legacyQueueKey)
             }
-            old.removeObject(forKey: queueKey)
-        }
-        if let data = old.data(forKey: lastReceivedKey) {
-            if defaults.data(forKey: lastReceivedKey) == nil {
-                defaults.set(data, forKey: lastReceivedKey)
+            if let data = defaults.data(forKey: legacyLastReceivedKey) {
+                if lastReceived() == nil,
+                   let last = try? JSONDecoder().decode(PaymentPrefill.self, from: data) {
+                    write(last, to: lastReceivedFile)
+                    if last.receivedAnything, lastDetailed() == nil { write(last, to: lastDetailedFile) }
+                }
+                defaults.removeObject(forKey: legacyLastReceivedKey)
             }
-            old.removeObject(forKey: lastReceivedKey)
         }
     }
 }

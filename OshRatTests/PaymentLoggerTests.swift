@@ -78,9 +78,10 @@ struct PaymentLoggerTests {
         while router.take(now: now) != nil {}
 
         let a = PaymentPrefill(amount: 1, merchant: "A", cardName: nil, receivedAt: now)
-        let b = PaymentPrefill(amount: 2, merchant: "B", cardName: nil, receivedAt: now)
-        let c = PaymentPrefill(amount: 3, merchant: "C", cardName: nil, receivedAt: now)
-        [a, b, c].forEach(router.receive)
+        // The queue is kept in arrival order, so each arrives a moment later.
+        let b = PaymentPrefill(amount: 2, merchant: "B", cardName: nil, receivedAt: now.addingTimeInterval(1))
+        let c = PaymentPrefill(amount: 3, merchant: "C", cardName: nil, receivedAt: now.addingTimeInterval(2))
+        [a, b, c].forEach { router.receive($0) }
 
         let all = router.takeAll(now: now)
         #expect(all.map(\.merchant) == ["A", "B", "C"])
