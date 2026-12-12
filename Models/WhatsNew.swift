@@ -47,6 +47,13 @@ nonisolated enum WhatsNew {
 
     /// Newest first. Keep each item to one idea and one sentence.
     static let releases: [WhatsNewRelease] = [
+        WhatsNewRelease(version: "1.3.1", items: [
+            WhatsNewItem(
+                symbol: "switch.2",
+                title: "כפתור רישום מהיר",
+                detail: "הוסיפו אותו למרכז הבקרה או למסך הנעילה, ורשמו הוצאה בהקשה אחת."
+            ),
+        ]),
         WhatsNewRelease(version: "1.3", items: [
             WhatsNewItem(
                 symbol: "widget.small",
