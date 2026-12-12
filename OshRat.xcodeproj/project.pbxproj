@@ -233,9 +233,6 @@
 		5EWARD0100000000000000B1 /* WardrobeItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EWARD0100000000000000F1 /* WardrobeItem.swift */; };
 		5EWARD0100000000000000C1 /* WardrobeItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EWARD0100000000000000F1 /* WardrobeItem.swift */; };
 		5EWARD0100000000000000C2 /* WardrobeItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EWARD0100000000000000F1 /* WardrobeItem.swift */; };
-		5EWARD1000000000000000B1 /* WardrobeArt.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EWARD1000000000000000F1 /* WardrobeArt.swift */; };
-		5EWARD1000000000000000C1 /* WardrobeArt.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EWARD1000000000000000F1 /* WardrobeArt.swift */; };
-		5EWARD1000000000000000C2 /* WardrobeArt.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EWARD1000000000000000F1 /* WardrobeArt.swift */; };
 		5EWARD0200000000000000B1 /* MascotConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EWARD0200000000000000F1 /* MascotConfig.swift */; };
 		5EWARD0300000000000000B1 /* WardrobeService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EWARD0300000000000000F1 /* WardrobeService.swift */; };
 		5EWARD0400000000000000B1 /* UserAvatar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EWARD0400000000000000F1 /* UserAvatar.swift */; };
@@ -244,6 +241,9 @@
 		5EWARD0700000000000000B1 /* WardrobeItemTile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EWARD0700000000000000F1 /* WardrobeItemTile.swift */; };
 		5EWARD0800000000000000B1 /* WardrobeEntryPoint.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EWARD0800000000000000F1 /* WardrobeEntryPoint.swift */; };
 		5EWARD0900000000000000B1 /* AvatarRig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EWARD0900000000000000F1 /* AvatarRig.swift */; };
+		5EWARD1000000000000000B1 /* WardrobeArt.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EWARD1000000000000000F1 /* WardrobeArt.swift */; };
+		5EWARD1000000000000000C1 /* WardrobeArt.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EWARD1000000000000000F1 /* WardrobeArt.swift */; };
+		5EWARD1000000000000000C2 /* WardrobeArt.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EWARD1000000000000000F1 /* WardrobeArt.swift */; };
 		5EWHATSNEW010000000000B1 /* WhatsNew.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EWHATSNEW010000000000F1 /* WhatsNew.swift */; };
 		5EWHATSNEW010000000000C1 /* WhatsNew.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EWHATSNEW010000000000F1 /* WhatsNew.swift */; };
 		5EWHATSNEW010000000000C2 /* WhatsNew.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EWHATSNEW010000000000F1 /* WhatsNew.swift */; };
@@ -475,7 +475,6 @@
 		5ESTREC001000000000000F1 /* StoreRecoveryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoreRecoveryView.swift; sourceTree = "<group>"; };
 		5ESYNCDD01000000000000F1 /* SyncDeduplicator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncDeduplicator.swift; sourceTree = "<group>"; };
 		5EWARD0100000000000000F1 /* WardrobeItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WardrobeItem.swift; sourceTree = "<group>"; };
-		5EWARD1000000000000000F1 /* WardrobeArt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WardrobeArt.swift; sourceTree = "<group>"; };
 		5EWARD0200000000000000F1 /* MascotConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MascotConfig.swift; sourceTree = "<group>"; };
 		5EWARD0300000000000000F1 /* WardrobeService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WardrobeService.swift; sourceTree = "<group>"; };
 		5EWARD0400000000000000F1 /* UserAvatar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserAvatar.swift; sourceTree = "<group>"; };
@@ -484,6 +483,7 @@
 		5EWARD0700000000000000F1 /* WardrobeItemTile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WardrobeItemTile.swift; sourceTree = "<group>"; };
 		5EWARD0800000000000000F1 /* WardrobeEntryPoint.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WardrobeEntryPoint.swift; sourceTree = "<group>"; };
 		5EWARD0900000000000000F1 /* AvatarRig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AvatarRig.swift; sourceTree = "<group>"; };
+		5EWARD1000000000000000F1 /* WardrobeArt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WardrobeArt.swift; sourceTree = "<group>"; };
 		5EWHATSNEW010000000000F1 /* WhatsNew.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WhatsNew.swift; sourceTree = "<group>"; };
 		5EWIDSNP01000000000000F1 /* WidgetSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetSnapshot.swift; sourceTree = "<group>"; };
 		5EWIDSTR01000000000000F1 /* WidgetSnapshotStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetSnapshotStore.swift; sourceTree = "<group>"; };
