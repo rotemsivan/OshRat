@@ -23,6 +23,7 @@ enum OshRatSchema {
             Transaction.self, TransactionAttachment.self, BudgetItem.self,
             Goal.self, FXRateSnapshot.self, UserProgress.self,
             DepositTranche.self, MascotConfig.self, BudgetMonthCommitment.self,
+            BudgetOccurrenceOverride.self,
         ]
     }
 

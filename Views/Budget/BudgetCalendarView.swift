@@ -64,6 +64,8 @@ struct BudgetCalendarView: View {
     /// full swipe asks first — the same call `AssetsSummaryCard` makes for
     /// accounts.
     @State private var entryPendingDelete: CalendarDayEntry?
+    /// The month whose amount the "שינוי סכום לחודש זה" sheet is changing.
+    @State private var amountRequest: OccurrenceAmountRequest?
     /// Row height for the day's embedded list, which can't size itself (see
     /// `dayItemsList`). Scaled so larger text sizes don't clip the second line.
     @ScaledMetric(relativeTo: .body) private var dayRowHeight: CGFloat = 64
@@ -136,6 +138,11 @@ struct BudgetCalendarView: View {
         .sheet(item: $loggingRequest) { request in
             if let item = budgetItem(for: request.itemID) {
                 NewTransactionSheet(logging: item, occurrenceDay: request.occurrenceDay)
+            }
+        }
+        .sheet(item: $amountRequest) { request in
+            OccurrenceAmountSheet(request: request) { amount in
+                setAmount(amount, for: request)
             }
         }
         .alert(
@@ -254,10 +261,11 @@ struct BudgetCalendarView: View {
                     .accessibilityAddTraits(.isButton)
                     .accessibilityHint(Text("הקש לעריכה"))
                     .contextMenu {
-                        if !entry.isLogged {
+                        if entry.canLog {
                             Button("רישום כתנועה", systemImage: "wallet.bifold") { log(entry) }
                         }
                         Button("עריכה", systemImage: "pencil") { edit(entry) }
+                        monthOnlyActions(for: entry)
                         Button("מחיקה", systemImage: "trash", role: .destructive) {
                             entryPendingDelete = entry
                         }
@@ -275,7 +283,7 @@ struct BudgetCalendarView: View {
                         .accessibilityLabel(Text("מחיקה"))
                     }
                     .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                        if !entry.isLogged {
+                        if entry.canLog {
                             Button {
                                 log(entry)
                             } label: {
@@ -331,6 +339,57 @@ struct BudgetCalendarView: View {
         case .expense:
             pendingExpenseItem = item
             editingExpense = PlannedExpenseDraft(from: item)
+        }
+    }
+
+    /// The changes that touch only the row's month of a recurring line —
+    /// skip it, or give it an amount of its own — and their undo. A logged
+    /// occurrence can't be skipped: the money already moved.
+    @ViewBuilder
+    private func monthOnlyActions(for entry: CalendarDayEntry) -> some View {
+        if entry.isRecurring {
+            Section(entry.monthLabel) {
+                if entry.isSkipped {
+                    Button("ביטול הדילוג", systemImage: "arrow.uturn.backward") {
+                        setSkipped(false, for: entry)
+                    }
+                } else {
+                    if entry.canChangeAmount {
+                        Button("שינוי סכום לחודש זה", systemImage: "square.and.pencil") {
+                            amountRequest = OccurrenceAmountRequest(entry: entry)
+                        }
+                    }
+                    if entry.hasAmountOverride {
+                        Button("חזרה לסכום הרגיל", systemImage: "arrow.uturn.backward") {
+                            setAmount(nil, for: OccurrenceAmountRequest(entry: entry))
+                        }
+                    }
+                    if !entry.isLogged {
+                        Button("דילוג החודש", systemImage: "forward.end") {
+                            setSkipped(true, for: entry)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Month-only changes are budget changes, so they go through
+    /// `BudgetCommitmentService.change`: a skip or a cut this month tightens
+    /// the month's committed plan, a raise doesn't loosen it.
+    private func setSkipped(_ skipped: Bool, for entry: CalendarDayEntry) {
+        guard let item = budgetItem(for: entry.id) else { return }
+        withAnimation {
+            BudgetCommitmentService.change(in: modelContext) {
+                item.setSkipped(skipped, month: entry.month, year: entry.year, in: modelContext)
+            }
+        }
+    }
+
+    private func setAmount(_ amount: Decimal?, for request: OccurrenceAmountRequest) {
+        guard let item = budgetItem(for: request.itemID) else { return }
+        BudgetCommitmentService.change(in: modelContext) {
+            item.setAmountOverride(amount, month: request.month, year: request.year, in: modelContext)
         }
     }
 
@@ -429,23 +488,39 @@ struct BudgetCalendarView: View {
         guard let selectedDay else { return [] }
         let logged = loggedOccurrences
         let isToday = calendar.isDate(selectedDay, inSameDayAs: today)
+        let comps = BudgetReminderService.calendar.dateComponents([.month, .year], from: selectedDay)
+        let month = comps.month ?? 1
+        let year = comps.year ?? 2000
         return budgetItems.compactMap { item in
+            // Skipped months stay listed (struck through), so the skip can be
+            // undone where it was made.
             guard let occurrence = BudgetReminderService.occurrence(
-                of: item, on: selectedDay, shiftIncomeToBusinessDay: shiftsIncome
+                of: item, on: selectedDay, shiftIncomeToBusinessDay: shiftsIncome, includingSkipped: true
             ) else { return nil }
             let isLogged = logged.contains(occurrence)
+            let isSkipped = item.isSkipped(month: month, year: year)
             return CalendarDayEntry(
                 id: item.persistentModelID,
                 occurrenceDay: occurrence.day,
+                month: month,
+                year: year,
                 title: item.displayTitle,
                 schedule: item.scheduleDescription,
-                amount: item.occurrenceAmount(on: occurrence.day, calendar: BudgetReminderService.calendar),
+                // A skipped month plans nothing, but its row shows what it
+                // would have been.
+                amount: isSkipped
+                    ? item.plannedAmount
+                    : item.occurrenceAmount(inMonth: month, year: year),
+                usualAmount: item.plannedAmount,
                 currencyCode: item.currencyCode,
                 kind: item.kind,
                 dotColor: budgetDotColor(for: item),
                 isRecurring: !item.isOneTime,
+                canChangeAmount: !item.isOneTime && !item.recurrenceUnit.isAveraged,
                 isLogged: isLogged,
-                isDueToday: isToday && !isLogged
+                isSkipped: isSkipped,
+                hasAmountOverride: !isSkipped && item.hasAmountOverride(month: month, year: year),
+                isDueToday: isToday && !isLogged && !isSkipped
             )
         }
     }
@@ -513,14 +588,18 @@ struct BudgetCalendarView: View {
             // Budget lines that land on a concrete day this month. A logged
             // occurrence's dot goes grey, matching its row below.
             for item in budgetItems {
+                // A skipped month keeps a grey dot, like a logged one —
+                // "nothing to do here" — so the day can still be found to
+                // undo the skip.
                 guard let date = item.occurrenceDate(
                     inMonth: month, year: year, calendar: calendar,
-                    shiftIncomeToBusinessDay: shiftsIncome
+                    shiftIncomeToBusinessDay: shiftsIncome, includingSkipped: true
                 ) else { continue }
                 let day = calendar.startOfDay(for: date)
-                let isLogged = logged.contains(BudgetOccurrence(itemID: item.persistentModelID, day: day))
+                let isDone = item.isSkipped(month: month, year: year)
+                    || logged.contains(BudgetOccurrence(itemID: item.persistentModelID, day: day))
                 result[day, default: CalendarDayDecoration()].dotColors.append(
-                    isLogged ? loggedTint : budgetDotColor(for: item)
+                    isDone ? loggedTint : budgetDotColor(for: item)
                 )
             }
 
@@ -833,17 +912,64 @@ private struct CalendarDayEntry: Identifiable {
     let id: PersistentIdentifier
     /// Start of the scheduled day — which occurrence the row stands for.
     let occurrenceDay: Date
+    /// The occurrence's Gregorian month and year, which a month-only change
+    /// is keyed by.
+    let month: Int
+    let year: Int
     let title: String
     let schedule: String
+    /// This month's amount (the usual one when the month is skipped).
     let amount: Decimal
+    /// The line's usual amount, shown beside a month that differs.
+    let usualAmount: Decimal
     let currencyCode: String
     let kind: TransactionKind
     let dotColor: Color
     let isRecurring: Bool
+    /// A recurring line with real occurrences (not an averaged every-N-weeks
+    /// one, whose month has no single amount to change).
+    let canChangeAmount: Bool
     /// A live transaction already logs this occurrence — the row turns grey.
     let isLogged: Bool
+    /// The user skipped this month — struck through, no wallet.
+    let isSkipped: Bool
+    /// This month's amount differs from the usual one.
+    let hasAmountOverride: Bool
     /// Today's, and not yet logged: what the budget reminder is about.
     let isDueToday: Bool
+
+    var canLog: Bool { !isLogged && !isSkipped }
+
+    /// "מרץ 2027", heading the month-only actions.
+    var monthLabel: String {
+        occurrenceDay.formatted(.dateTime.locale(Locale(identifier: "he_IL")).month(.wide).year())
+    }
+}
+
+/// Asks for one month's own amount. Carries values, not the model, like
+/// `BudgetLogRequest`.
+struct OccurrenceAmountRequest: Identifiable, Hashable {
+    let itemID: PersistentIdentifier
+    let month: Int
+    let year: Int
+    let title: String
+    let monthLabel: String
+    let currentAmount: Decimal
+    let usualAmount: Decimal
+    let currencyCode: String
+
+    var id: Self { self }
+
+    fileprivate init(entry: CalendarDayEntry) {
+        itemID = entry.id
+        month = entry.month
+        year = entry.year
+        title = entry.title
+        monthLabel = entry.monthLabel
+        currentAmount = entry.amount
+        usualAmount = entry.usualAmount
+        currencyCode = entry.currencyCode
+    }
 }
 
 /// Asks the calendar to open the new-transaction sheet for one occurrence.
@@ -865,13 +991,14 @@ private struct CalendarItemRow: View {
     var body: some View {
         HStack(spacing: Theme.Spacing.sm) {
             Circle()
-                .fill(entry.isLogged ? loggedTint : entry.dotColor)
+                .fill(isDone ? loggedTint : entry.dotColor)
                 .frame(width: 10, height: 10)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(entry.title)
                     .font(Theme.Typography.body)
-                    .foregroundStyle(entry.isLogged ? Theme.Colors.textSecondary : Theme.Colors.textPrimary)
+                    .foregroundStyle(isDone ? Theme.Colors.textSecondary : Theme.Colors.textPrimary)
+                    .strikethrough(entry.isSkipped)
                     .lineLimit(1)
                 statusLine
                     .font(Theme.Typography.caption)
@@ -881,11 +1008,25 @@ private struct CalendarItemRow: View {
 
             Spacer(minLength: Theme.Spacing.sm)
 
-            Text(entry.amount.formatted(.currency(code: entry.currencyCode)))
-                .font(Theme.Typography.amount)
-                .foregroundStyle(entry.isLogged ? Theme.Colors.textSecondary : Theme.Colors.textPrimary)
-                .monospacedDigit()
-                .lineLimit(1)
+            VStack(spacing: 2) {
+                Text(entry.amount.formatted(.currency(code: entry.currencyCode)))
+                    .font(Theme.Typography.amount)
+                    .foregroundStyle(isDone ? Theme.Colors.textSecondary : Theme.Colors.textPrimary)
+                    .strikethrough(entry.isSkipped)
+                    .monospacedDigit()
+                    .lineLimit(1)
+                // The usual amount, struck through under this month's own —
+                // in the amount column, where a long title can't cut it off.
+                if entry.hasAmountOverride {
+                    Text(entry.usualAmount.formatted(.currency(code: entry.currencyCode)))
+                        .font(Theme.Typography.caption)
+                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .strikethrough()
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .accessibilityLabel(Text("במקום \(entry.usualAmount.formatted(.currency(code: entry.currencyCode)))"))
+                }
+            }
         }
         .padding(.horizontal, Theme.Spacing.sm)
         .frame(maxHeight: .infinity)
@@ -902,10 +1043,20 @@ private struct CalendarItemRow: View {
         .padding(.vertical, Theme.Spacing.xxs)
     }
 
+    /// Logged and skipped occurrences both read grey: nothing left to do.
+    private var isDone: Bool { entry.isLogged || entry.isSkipped }
+
     /// The cadence, prefixed by the occurrence's state when it has one.
     @ViewBuilder
     private var statusLine: some View {
-        if entry.isLogged {
+        if entry.isSkipped {
+            Label {
+                Text("דילוג בחודש זה · \(entry.schedule)")
+            } icon: {
+                Image(systemName: "forward.end.fill")
+            }
+            .labelStyle(CompactLabelStyle())
+        } else if entry.isLogged {
             Label {
                 Text("נרשם כתנועה · \(entry.schedule)")
             } icon: {
@@ -917,6 +1068,14 @@ private struct CalendarItemRow: View {
                 Text("להיום · החליקו לרישום")
             } icon: {
                 Image(systemName: "bell.fill")
+                    .foregroundStyle(Theme.Colors.accent)
+            }
+            .labelStyle(CompactLabelStyle())
+        } else if entry.hasAmountOverride {
+            Label {
+                Text("שונה לחודש זה · \(entry.schedule)")
+            } icon: {
+                Image(systemName: "pencil.circle.fill")
                     .foregroundStyle(Theme.Colors.accent)
             }
             .labelStyle(CompactLabelStyle())

@@ -106,6 +106,12 @@ final class BudgetItem {
     @Relationship(deleteRule: .nullify, inverse: \Transaction.budgetItem)
     var loggedTransactions: [Transaction]? = []
 
+    /// Months where this line differs from its usual amount, day or isn't
+    /// happening at all (see `BudgetOccurrenceOverride`). Cascade: a month's
+    /// change means nothing without its line.
+    @Relationship(deleteRule: .cascade, inverse: \BudgetOccurrenceOverride.item)
+    var overrides: [BudgetOccurrenceOverride]? = []
+
     /// Start of the day whose reminder toast has already played for this
     /// line, so it plays once per occurrence rather than on every launch.
     ///
@@ -313,7 +319,16 @@ final class BudgetItem {
     ///   month is a multiple of N; "every N years" lands in the anchor month
     ///   of every Nth year. `scheduleMonth`/`scheduleYear` hold that anchor.
     /// * One-time lines count only in their exact month and year.
+    /// * A month the user skipped (`BudgetOccurrenceOverride.isSkipped`)
+    ///   doesn't count, so nothing is planned, drawn or reminded for it.
     func appliesTo(month: Int, year: Int) -> Bool {
+        appliesToSchedule(month: month, year: year) && !isSkipped(month: month, year: year)
+    }
+
+    /// Whether the cadence and bounds land the line in the month, ignoring a
+    /// skip. The calendar uses it to keep a skipped occurrence on screen, so
+    /// the skip can be undone where it was made.
+    func appliesToSchedule(month: Int, year: Int) -> Bool {
         if isOneTime {
             return scheduleMonth == month && scheduleYear == year
         }
@@ -364,7 +379,10 @@ final class BudgetItem {
     /// occurrence already asks the right question when a month can carry an
     /// amount of its own.
     func occurrenceAmount(inMonth month: Int, year: Int) -> Decimal {
-        appliesTo(month: month, year: year) ? plannedAmount : 0
+        guard appliesTo(month: month, year: year) else { return 0 }
+        // An averaged line's override is the month's total, not one visit.
+        guard !recurrenceUnit.isAveraged else { return plannedAmount }
+        return override(month: month, year: year)?.amount ?? plannedAmount
     }
 
     /// `occurrenceAmount(inMonth:year:)` for the month containing `day`, read
@@ -382,7 +400,30 @@ final class BudgetItem {
     func plannedAmount(inMonth month: Int, year: Int) -> Decimal {
         guard appliesTo(month: month, year: year) else { return 0 }
         if isOneTime { return plannedAmount }
+        if let amount = override(month: month, year: year)?.amount { return amount }
         return recurrenceUnit.isAveraged ? monthlyEquivalent : plannedAmount
+    }
+
+    // MARK: - Per-month overrides
+
+    /// The month's override, if the line has one. One-time lines have none.
+    /// Should two exist (two devices, before `SyncDeduplicator` ran), the
+    /// newest is the one that counts.
+    func override(month: Int, year: Int) -> BudgetOccurrenceOverride? {
+        guard !isOneTime, let overrides, !overrides.isEmpty else { return nil }
+        return overrides
+            .filter { $0.month == month && $0.year == year }
+            .max { $0.updatedAt < $1.updatedAt }
+    }
+
+    /// Whether the user skipped this month of a recurring line.
+    func isSkipped(month: Int, year: Int) -> Bool {
+        override(month: month, year: year)?.isSkipped == true
+    }
+
+    /// Whether this month's amount differs from the line's usual one.
+    func hasAmountOverride(month: Int, year: Int) -> Bool {
+        override(month: month, year: year)?.amount != nil
     }
 
     /// Floored modulo (result has the divisor's sign), so phase maths work
@@ -400,9 +441,14 @@ final class BudgetItem {
         inMonth month: Int,
         year: Int,
         calendar: Calendar = .current,
-        shiftIncomeToBusinessDay: Bool = true
+        shiftIncomeToBusinessDay: Bool = true,
+        includingSkipped: Bool = false
     ) -> Date? {
-        guard appliesTo(month: month, year: year), let day = scheduleDay else { return nil }
+        let lands = includingSkipped
+            ? appliesToSchedule(month: month, year: year)
+            : appliesTo(month: month, year: year)
+        let monthOverride = isOneTime ? nil : override(month: month, year: year)
+        guard lands, let day = monthOverride?.day ?? scheduleDay else { return nil }
         var comps = DateComponents()
         comps.year = year
         comps.month = month

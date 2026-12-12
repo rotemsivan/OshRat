@@ -84,6 +84,9 @@
 		5EBLGRP100000000000000B1 /* BudgetLineGroups.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EBLGRP100000000000000F1 /* BudgetLineGroups.swift */; };
 		5EBLGRP100000000000000C1 /* BudgetLineGroups.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EBLGRP100000000000000F1 /* BudgetLineGroups.swift */; };
 		5EBMCOMM01000000000000B1 /* BudgetMonthCommitment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EBMCOMM01000000000000F1 /* BudgetMonthCommitment.swift */; };
+		5EBOVR0100000000000000B1 /* BudgetOccurrenceOverride.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EBOVR0100000000000000F1 /* BudgetOccurrenceOverride.swift */; };
+		5EBOVR0100000000000000B2 /* BudgetOccurrenceOverride.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EBOVR0100000000000000F1 /* BudgetOccurrenceOverride.swift */; };
+		5EBOVR0100000000000000B3 /* BudgetOccurrenceOverride.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EBOVR0100000000000000F1 /* BudgetOccurrenceOverride.swift */; };
 		5EBRANDH01000000000000B1 /* BrandHeroLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EBRANDH01000000000000F1 /* BrandHeroLayout.swift */; };
 		5EBREM0100000000000000B1 /* BudgetReminder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EBREM0100000000000000F1 /* BudgetReminder.swift */; };
 		5EBREM0200000000000000B1 /* BudgetReminderService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EBREM0200000000000000F1 /* BudgetReminderService.swift */; };
@@ -180,6 +183,7 @@
 		5EMOODSV01000000000000B1 /* MascotMoodService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EMOODSV01000000000000F1 /* MascotMoodService.swift */; };
 		5EMRCHNT01000000000000B1 /* MerchantCategoryHints.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EMRCHNT01000000000000F1 /* MerchantCategoryHints.swift */; };
 		5EMRCHNT01000000000000C1 /* MerchantCategoryHints.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EMRCHNT01000000000000F1 /* MerchantCategoryHints.swift */; };
+		5EOAMS0100000000000000B1 /* OccurrenceAmountSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EOAMS0100000000000000F1 /* OccurrenceAmountSheet.swift */; };
 		5EONB00100000000000000B1 /* OnboardingProgress.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EONB00100000000000000F1 /* OnboardingProgress.swift */; };
 		5EPAY00100000000000000B1 /* PaymentPrefill.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EPAY00100000000000000F1 /* PaymentPrefill.swift */; };
 		5EPAY00100000000000000C1 /* PaymentPrefill.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EPAY00100000000000000F1 /* PaymentPrefill.swift */; };
@@ -377,6 +381,7 @@
 		5EBD610100000000000000F2 /* BudgetCalendarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BudgetCalendarView.swift; sourceTree = "<group>"; };
 		5EBLGRP100000000000000F1 /* BudgetLineGroups.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BudgetLineGroups.swift; sourceTree = "<group>"; };
 		5EBMCOMM01000000000000F1 /* BudgetMonthCommitment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BudgetMonthCommitment.swift; sourceTree = "<group>"; };
+		5EBOVR0100000000000000F1 /* BudgetOccurrenceOverride.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BudgetOccurrenceOverride.swift; sourceTree = "<group>"; };
 		5EBRANDH01000000000000F1 /* BrandHeroLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrandHeroLayout.swift; sourceTree = "<group>"; };
 		5EBREM0100000000000000F1 /* BudgetReminder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BudgetReminder.swift; sourceTree = "<group>"; };
 		5EBREM0200000000000000F1 /* BudgetReminderService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BudgetReminderService.swift; sourceTree = "<group>"; };
@@ -440,6 +445,7 @@
 		5EMISS0100000000000000F1 /* MissingFieldBadge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MissingFieldBadge.swift; sourceTree = "<group>"; };
 		5EMOODSV01000000000000F1 /* MascotMoodService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MascotMoodService.swift; sourceTree = "<group>"; };
 		5EMRCHNT01000000000000F1 /* MerchantCategoryHints.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MerchantCategoryHints.swift; sourceTree = "<group>"; };
+		5EOAMS0100000000000000F1 /* OccurrenceAmountSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OccurrenceAmountSheet.swift; sourceTree = "<group>"; };
 		5EONB00100000000000000F1 /* OnboardingProgress.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingProgress.swift; sourceTree = "<group>"; };
 		5EPAY00100000000000000F1 /* PaymentPrefill.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaymentPrefill.swift; sourceTree = "<group>"; };
 		5EPAY00200000000000000F1 /* IncomingPaymentRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IncomingPaymentRouter.swift; sourceTree = "<group>"; };
@@ -706,6 +712,7 @@
 				5EMFLOWS01000000000000F1 /* MoneyFlowSeries.swift */,
 				5EINS00200000000000000F1 /* CategoryBudgetBreakdown.swift */,
 				5E31E5432FD16B6D00FF83C8 /* BudgetItem.swift */,
+				5EBOVR0100000000000000F1 /* BudgetOccurrenceOverride.swift */,
 				5E31E5442FD16B6D00FF83C8 /* Category.swift */,
 				5E31E5452FD16B6D00FF83C8 /* Goal.swift */,
 				5E31E5472FD16B6D00FF83C8 /* SeedData.swift */,
@@ -850,6 +857,7 @@
 				5EBD610100000000000000F1 /* BudgetScheduleSection.swift */,
 				5EBREM0300000000000000F1 /* BudgetReminderToast.swift */,
 				5EBD610100000000000000F2 /* BudgetCalendarView.swift */,
+				5EOAMS0100000000000000F1 /* OccurrenceAmountSheet.swift */,
 			);
 			path = Budget;
 			sourceTree = "<group>";
@@ -1227,6 +1235,7 @@
 				5E17150100000000000000B1 /* IsraeliHolidays.swift in Sources */,
 				5EBD610100000000000000B1 /* BudgetScheduleSection.swift in Sources */,
 				5EBD610100000000000000B2 /* BudgetCalendarView.swift in Sources */,
+				5EOAMS0100000000000000B1 /* OccurrenceAmountSheet.swift in Sources */,
 				5EAA170100000000000000B1 /* AnalyticsReport.swift in Sources */,
 				5EAA170100000000000000B2 /* AnalyticsView.swift in Sources */,
 				5EAA170100000000000000B3 /* AnalyticsStations.swift in Sources */,
@@ -1251,6 +1260,7 @@
 				5ED3E0F12FD1BE8C003083F0 /* AssetsSummaryCard.swift in Sources */,
 				5E4793A02FD2017300568427 /* PlannedExpenseEditorSheet.swift in Sources */,
 				5E31E54C2FD16B6D00FF83C8 /* BudgetItem.swift in Sources */,
+				5EBOVR0100000000000000B1 /* BudgetOccurrenceOverride.swift in Sources */,
 				5E31E54D2FD16B6D00FF83C8 /* Goal.swift in Sources */,
 				5E47939E2FD2014100568427 /* IncomeSourceEditorSheet.swift in Sources */,
 				5ECC1F6E2FDDC729006BAC51 /* TransactionsListView.swift in Sources */,
@@ -1359,6 +1369,7 @@
 				5E31E55D2FD16B6D00FF83C8 /* UserProfile.swift in Sources */,
 				5ED3E0E92FD1BB4D003083F0 /* Holding.swift in Sources */,
 				5E31E55E2FD16B6D00FF83C8 /* BudgetItem.swift in Sources */,
+				5EBOVR0100000000000000B2 /* BudgetOccurrenceOverride.swift in Sources */,
 				5E31E55F2FD16B6D00FF83C8 /* Goal.swift in Sources */,
 				5E31E5612FD16B6D00FF83C8 /* SharedEnums.swift in Sources */,
 				5E31E5622FD16B6D00FF83C8 /* Category.swift in Sources */,
@@ -1403,6 +1414,7 @@
 				5E31E5542FD16B6D00FF83C8 /* UserProfile.swift in Sources */,
 				5ED3E0EA2FD1BB4D003083F0 /* Holding.swift in Sources */,
 				5E31E5552FD16B6D00FF83C8 /* BudgetItem.swift in Sources */,
+				5EBOVR0100000000000000B3 /* BudgetOccurrenceOverride.swift in Sources */,
 				5E31E5562FD16B6D00FF83C8 /* Goal.swift in Sources */,
 				5E31E5582FD16B6D00FF83C8 /* SharedEnums.swift in Sources */,
 				5E31E5592FD16B6D00FF83C8 /* Category.swift in Sources */,

@@ -54,16 +54,22 @@ enum BudgetReminderService {
     /// `shiftIncomeToBusinessDay` is the user's setting
     /// (`UserProfile.shiftsIncomeToBusinessDay`), passed down rather than read
     /// here so this stays a pure function of its inputs.
+    ///
+    /// A month the user skipped has no occurrence, so it never reminds;
+    /// `includingSkipped` finds it anyway, for the calendar's day list, which
+    /// keeps a skipped row on screen so the skip can be undone there.
     static func occurrence(
         of item: BudgetItem,
         on day: Date,
-        shiftIncomeToBusinessDay: Bool = true
+        shiftIncomeToBusinessDay: Bool = true,
+        includingSkipped: Bool = false
     ) -> BudgetOccurrence? {
         let comps = calendar.dateComponents([.month, .year], from: day)
         guard let month = comps.month, let year = comps.year,
               let date = item.occurrenceDate(
                   inMonth: month, year: year, calendar: calendar,
-                  shiftIncomeToBusinessDay: shiftIncomeToBusinessDay
+                  shiftIncomeToBusinessDay: shiftIncomeToBusinessDay,
+                  includingSkipped: includingSkipped
               ),
               calendar.isDate(date, inSameDayAs: day)
         else { return nil }

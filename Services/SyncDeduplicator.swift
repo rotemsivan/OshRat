@@ -22,6 +22,9 @@ import SwiftData
 /// - **FXRateSnapshot:** the newest is kept — it's only a cache.
 /// - **BudgetMonthCommitment:** one per month, the oldest kept and lowered
 ///   to the smaller of each bucket (the tighten-only rule).
+/// - **BudgetOccurrenceOverride:** one per line and month, the newest kept
+///   (the last edit wins, as for any record); one whose line is gone is
+///   deleted.
 ///
 /// Runs when the store opens, whenever the app comes to the front, and after
 /// sync imports changes from another device.
@@ -45,6 +48,7 @@ enum SyncDeduplicator {
         changed = keepOne(MascotConfig.self, sortedBy: SortDescriptor(\.createdAt), in: context) || changed
         changed = keepOne(FXRateSnapshot.self, sortedBy: SortDescriptor(\.fetchedAt, order: .reverse), in: context) || changed
         changed = dedupeCommitments(in: context) || changed
+        changed = dedupeOverrides(in: context) || changed
         if changed { try? context.save() }
     }
 
@@ -81,6 +85,27 @@ enum SyncDeduplicator {
             }
             context.delete(row)
             changed = true
+        }
+        return changed
+    }
+
+    /// Overrides are only drawn through value snapshots (the calendar's
+    /// `CalendarDayEntry`), so deleting one here is safe at any time.
+    static func dedupeOverrides(in context: ModelContext) -> Bool {
+        let rows = (try? context.fetch(FetchDescriptor<BudgetOccurrenceOverride>(
+            sortBy: [SortDescriptor(\.updatedAt, order: .reverse)]
+        ))) ?? []
+        struct Key: Hashable { let item: PersistentIdentifier; let year: Int; let month: Int }
+        var seen: Set<Key> = []
+        var changed = false
+        for row in rows {
+            guard let item = row.item,
+                  seen.insert(Key(item: item.persistentModelID, year: row.year, month: row.month)).inserted
+            else {
+                context.delete(row)
+                changed = true
+                continue
+            }
         }
         return changed
     }
