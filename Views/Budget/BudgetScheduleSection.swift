@@ -53,9 +53,14 @@ struct BudgetScheduleSection: View {
 
             cadenceRows
 
-            // Recurring lines can be capped ("until January 2028"); a
-            // one-off is already bounded to its single date.
+            // Recurring lines can start later ("a raise from March") and be
+            // capped ("until January 2028"); a one-off is already bounded to
+            // its single date. Only the month and year of each are kept.
             if !schedule.isOneTime {
+                Toggle("תאריך התחלה", isOn: $schedule.hasStartDate)
+                if schedule.hasStartDate {
+                    DatePicker("החל מ", selection: $schedule.startDate, displayedComponents: .date)
+                }
                 Toggle("תאריך סיום", isOn: $schedule.hasEndDate)
                 if schedule.hasEndDate {
                     DatePicker("עד", selection: $schedule.endDate, displayedComponents: .date)
@@ -64,7 +69,14 @@ struct BudgetScheduleSection: View {
         } header: {
             Text("מתי")
         } footer: {
-            Text(footerText)
+            // The one block on saving a schedule that isn't a missing field,
+            // so it explains itself here while the editor's save is disabled.
+            if schedule.hasInvalidRange {
+                Text("תאריך ההתחלה מאוחר מתאריך הסיום.")
+                    .foregroundStyle(Theme.Colors.expense)
+            } else {
+                Text(footerText)
+            }
         }
     }
 

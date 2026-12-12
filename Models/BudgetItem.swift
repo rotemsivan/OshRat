@@ -69,6 +69,14 @@ final class BudgetItem {
     /// Calendar year for `.oneTime` lines only. `nil` otherwise.
     var scheduleYear: Int?
 
+    /// Optional start bound for recurring lines — the first month (inclusive)
+    /// the line applies, for a plan that begins later ("a raise from March",
+    /// "a lease from next year"). `nil` = no start, which is how every line
+    /// from before the field behaves: it applies to every month back. Stored
+    /// as month + year like the end bound. Ignored for `.oneTime`.
+    var scheduleStartMonth: Int?
+    var scheduleStartYear: Int?
+
     /// Optional end bound for recurring lines — the last month (inclusive)
     /// the line still applies. Stored as month + year because the limit is
     /// month-granular ("until January 2028"). `nil` = runs indefinitely.
@@ -125,6 +133,8 @@ final class BudgetItem {
         scheduleDay: Int? = nil,
         scheduleMonth: Int? = nil,
         scheduleYear: Int? = nil,
+        scheduleStartMonth: Int? = nil,
+        scheduleStartYear: Int? = nil,
         scheduleEndMonth: Int? = nil,
         scheduleEndYear: Int? = nil,
         category: Category? = nil
@@ -141,6 +151,8 @@ final class BudgetItem {
         self.scheduleDay = scheduleDay
         self.scheduleMonth = scheduleMonth
         self.scheduleYear = scheduleYear
+        self.scheduleStartMonth = scheduleStartMonth
+        self.scheduleStartYear = scheduleStartYear
         self.scheduleEndMonth = scheduleEndMonth
         self.scheduleEndYear = scheduleEndYear
         self.category = category
@@ -164,6 +176,8 @@ final class BudgetItem {
         let scheduleDay: Int?
         let scheduleMonth: Int?
         let scheduleYear: Int?
+        let scheduleStartMonth: Int?
+        let scheduleStartYear: Int?
         let scheduleEndMonth: Int?
         let scheduleEndYear: Int?
         let categoryID: PersistentIdentifier?
@@ -181,6 +195,8 @@ final class BudgetItem {
             scheduleDay: scheduleDay,
             scheduleMonth: scheduleMonth,
             scheduleYear: scheduleYear,
+            scheduleStartMonth: scheduleStartMonth,
+            scheduleStartYear: scheduleStartYear,
             scheduleEndMonth: scheduleEndMonth,
             scheduleEndYear: scheduleEndYear,
             categoryID: category?.persistentModelID
@@ -298,16 +314,10 @@ final class BudgetItem {
     ///   of every Nth year. `scheduleMonth`/`scheduleYear` hold that anchor.
     /// * One-time lines count only in their exact month and year.
     func appliesTo(month: Int, year: Int) -> Bool {
-        // Past the optional end bound? Then it no longer applies, whatever
-        // the cadence. The end is inclusive — "until January 2028" still
-        // includes January 2028.
-        if let endMonth = scheduleEndMonth, let endYear = scheduleEndYear,
-           (year, month) > (endYear, endMonth) {
-            return false
-        }
         if isOneTime {
             return scheduleMonth == month && scheduleYear == year
         }
+        guard isWithinScheduleBounds(month: month, year: year) else { return false }
         let n = recurrenceCountValue
         switch recurrenceUnit {
         case .day, .week:
@@ -326,6 +336,43 @@ final class BudgetItem {
             let anchorYear = scheduleYear ?? year
             return Self.flooredMod(year - anchorYear, n) == 0
         }
+    }
+
+    /// Whether the month falls inside a recurring line's optional start and
+    /// end bounds, both inclusive: "from March 2027 until January 2028"
+    /// includes March and January. Says nothing about the cadence; one-time
+    /// lines have no bounds and always pass.
+    func isWithinScheduleBounds(month: Int, year: Int) -> Bool {
+        guard !isOneTime else { return true }
+        if let startMonth = scheduleStartMonth, let startYear = scheduleStartYear,
+           (year, month) < (startYear, startMonth) {
+            return false
+        }
+        if let endMonth = scheduleEndMonth, let endYear = scheduleEndYear,
+           (year, month) > (endYear, endMonth) {
+            return false
+        }
+        return true
+    }
+
+    /// The amount one occurrence of this line plans in the given month: what
+    /// a reminder, a calendar row or a pre-filled transaction shows. Zero when
+    /// the line doesn't occur that month.
+    ///
+    /// Today that's the line's `plannedAmount` whenever it applies. It's a
+    /// function of the month anyway, so every place that shows a single
+    /// occurrence already asks the right question when a month can carry an
+    /// amount of its own.
+    func occurrenceAmount(inMonth month: Int, year: Int) -> Decimal {
+        appliesTo(month: month, year: year) ? plannedAmount : 0
+    }
+
+    /// `occurrenceAmount(inMonth:year:)` for the month containing `day`, read
+    /// in a Gregorian calendar since the line's month numbers are Gregorian.
+    func occurrenceAmount(on day: Date, calendar: Calendar = CategoryBudgetStatus.calendar) -> Decimal {
+        let comps = calendar.dateComponents([.month, .year], from: day)
+        guard let month = comps.month, let year = comps.year else { return 0 }
+        return occurrenceAmount(inMonth: month, year: year)
     }
 
     /// The amount this line contributes to a *specific* month's budget.
@@ -432,6 +479,17 @@ final class BudgetItem {
         return Calendar.current.date(from: comps)
     }
 
+    /// First day of the start-bound month, reconstructed from the stored
+    /// month + year. `nil` when the line has no start bound.
+    var scheduleStartDate: Date? {
+        guard let month = scheduleStartMonth, let year = scheduleStartYear else { return nil }
+        var comps = DateComponents()
+        comps.year = year
+        comps.month = month
+        comps.day = 1
+        return Calendar.current.date(from: comps)
+    }
+
     /// First day of the end-bound month, reconstructed from the stored
     /// month + year. `nil` when the line has no end bound.
     var scheduleEndDate: Date? {
@@ -476,6 +534,11 @@ struct BudgetSchedule: Hashable, Codable {
     var anchorYear: Int = Calendar.current.component(.year, from: .now)
     /// Exact date for the one-time cadence.
     var oneTimeDate: Date = .now
+    /// Whether a recurring line only begins at `startDate` (month-granular).
+    /// Never applies to one-time lines.
+    var hasStartDate: Bool = false
+    /// First month the recurring line runs (its month + year are used).
+    var startDate: Date = BudgetSchedule.defaultStartDate
     /// Whether a recurring line stops at `endDate` (month-granular). Never
     /// applies to one-time lines.
     var hasEndDate: Bool = false
@@ -492,6 +555,8 @@ struct BudgetSchedule: Hashable, Codable {
         month = item.scheduleMonth ?? Calendar.current.component(.month, from: .now)
         anchorYear = item.scheduleYear ?? Calendar.current.component(.year, from: .now)
         oneTimeDate = item.oneTimeDate ?? .now
+        hasStartDate = item.scheduleStartMonth != nil
+        startDate = item.scheduleStartDate ?? Self.defaultStartDate
         hasEndDate = item.scheduleEndMonth != nil
         endDate = item.scheduleEndDate ?? Self.defaultEndDate
     }
@@ -505,6 +570,8 @@ struct BudgetSchedule: Hashable, Codable {
         month: Int = Calendar.current.component(.month, from: .now),
         anchorYear: Int = Calendar.current.component(.year, from: .now),
         oneTimeDate: Date = .now,
+        hasStartDate: Bool = false,
+        startDate: Date = BudgetSchedule.defaultStartDate,
         hasEndDate: Bool = false,
         endDate: Date = BudgetSchedule.defaultEndDate
     ) {
@@ -516,8 +583,26 @@ struct BudgetSchedule: Hashable, Codable {
         self.month = month
         self.anchorYear = anchorYear
         self.oneTimeDate = oneTimeDate
+        self.hasStartDate = hasStartDate
+        self.startDate = startDate
         self.hasEndDate = hasEndDate
         self.endDate = endDate
+    }
+
+    /// Default start shown when the user first flips on "starts on": next
+    /// month, the usual reason to set one.
+    static var defaultStartDate: Date {
+        Calendar.current.date(byAdding: .month, value: 1, to: .now) ?? .now
+    }
+
+    /// The start comes after the end, so the line would never apply. The
+    /// editors refuse to save it (`BudgetScheduleSection` explains why).
+    var hasInvalidRange: Bool {
+        guard !isOneTime, hasStartDate, hasEndDate else { return false }
+        let calendar = Calendar.current
+        let start = calendar.dateComponents([.year, .month], from: startDate)
+        let end = calendar.dateComponents([.year, .month], from: endDate)
+        return (start.year ?? 0, start.month ?? 0) > (end.year ?? 0, end.month ?? 0)
     }
 
     /// Default end shown when the user first flips on "ends on" — a year
@@ -564,7 +649,15 @@ struct BudgetSchedule: Hashable, Codable {
             item.scheduleMonth = landsOnAnchorMonth ? month : nil
             item.scheduleYear = landsOnAnchorMonth ? anchorYear : nil
         }
-        // End bound is only meaningful for recurring lines.
+        // Start and end bounds are only meaningful for recurring lines.
+        if !isOneTime, hasStartDate {
+            let comps = Calendar.current.dateComponents([.month, .year], from: startDate)
+            item.scheduleStartMonth = comps.month
+            item.scheduleStartYear = comps.year
+        } else {
+            item.scheduleStartMonth = nil
+            item.scheduleStartYear = nil
+        }
         if !isOneTime, hasEndDate {
             let comps = Calendar.current.dateComponents([.month, .year], from: endDate)
             item.scheduleEndMonth = comps.month
@@ -621,10 +714,21 @@ struct BudgetSchedule: Hashable, Codable {
             }
         }
 
-        guard hasEndDate else { return base }
-        let comps = Calendar.current.dateComponents([.month, .year], from: endDate)
-        let endMonthName = Self.hebrewMonthName(comps.month ?? 1)
-        return "\(base) · עד \(endMonthName) \(String(comps.year ?? 0))"
+        var parts = [base]
+        if hasStartDate {
+            // "החל ממרץ 2027": the preposition מ attaches to the month name.
+            parts.append("החל מ\(Self.monthAndYear(startDate))")
+        }
+        if hasEndDate {
+            parts.append("עד \(Self.monthAndYear(endDate))")
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    /// "מרץ 2027", for the bounds.
+    private static func monthAndYear(_ date: Date) -> String {
+        let comps = Calendar.current.dateComponents([.month, .year], from: date)
+        return "\(hebrewMonthName(comps.month ?? 1)) \(String(comps.year ?? 0))"
     }
 
     static func hebrewMonthName(_ month: Int) -> String {
@@ -634,6 +738,40 @@ struct BudgetSchedule: Hashable, Codable {
         comps.day = 1
         let date = Calendar.current.date(from: comps) ?? .now
         return date.formatted(.dateTime.locale(Locale(identifier: "he_IL")).month(.wide))
+    }
+}
+
+// MARK: - BudgetSchedule decoding
+
+/// Written by hand so a field added later decodes from a snapshot saved
+/// before it. Synthesized decoding throws on any missing key, and the
+/// onboarding wizard's saved draft (`OnboardingProgress`) holds schedules
+/// from older builds: one missing `hasStartDate` would discard the whole
+/// half-finished setup. Every field falls back to the default a new schedule
+/// starts with.
+extension BudgetSchedule {
+    enum CodingKeys: String, CodingKey {
+        case isOneTime, count, unit, dayOfMonth, usesSpecificDay, month, anchorYear
+        case oneTimeDate, hasStartDate, startDate, hasEndDate, endDate
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let defaults = BudgetSchedule()
+        self.init(
+            isOneTime: try container.decodeIfPresent(Bool.self, forKey: .isOneTime) ?? defaults.isOneTime,
+            count: try container.decodeIfPresent(Int.self, forKey: .count) ?? defaults.count,
+            unit: try container.decodeIfPresent(RecurrenceUnit.self, forKey: .unit) ?? defaults.unit,
+            dayOfMonth: try container.decodeIfPresent(Int.self, forKey: .dayOfMonth) ?? defaults.dayOfMonth,
+            usesSpecificDay: try container.decodeIfPresent(Bool.self, forKey: .usesSpecificDay) ?? defaults.usesSpecificDay,
+            month: try container.decodeIfPresent(Int.self, forKey: .month) ?? defaults.month,
+            anchorYear: try container.decodeIfPresent(Int.self, forKey: .anchorYear) ?? defaults.anchorYear,
+            oneTimeDate: try container.decodeIfPresent(Date.self, forKey: .oneTimeDate) ?? defaults.oneTimeDate,
+            hasStartDate: try container.decodeIfPresent(Bool.self, forKey: .hasStartDate) ?? defaults.hasStartDate,
+            startDate: try container.decodeIfPresent(Date.self, forKey: .startDate) ?? defaults.startDate,
+            hasEndDate: try container.decodeIfPresent(Bool.self, forKey: .hasEndDate) ?? defaults.hasEndDate,
+            endDate: try container.decodeIfPresent(Date.self, forKey: .endDate) ?? defaults.endDate
+        )
     }
 }
 

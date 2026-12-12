@@ -439,7 +439,7 @@ struct BudgetCalendarView: View {
                 occurrenceDay: occurrence.day,
                 title: item.displayTitle,
                 schedule: item.scheduleDescription,
-                amount: item.plannedAmount,
+                amount: item.occurrenceAmount(on: occurrence.day, calendar: BudgetReminderService.calendar),
                 currencyCode: item.currencyCode,
                 kind: item.kind,
                 dotColor: budgetDotColor(for: item),

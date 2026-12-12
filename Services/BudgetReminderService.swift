@@ -102,7 +102,7 @@ enum BudgetReminderService {
             day: calendar.startOfDay(for: day),
             title: first.displayTitle,
             kind: first.kind,
-            amount: first.plannedAmount,
+            amount: first.occurrenceAmount(on: day, calendar: calendar),
             currencyCode: first.currencyCode
         )
     }

@@ -22,7 +22,8 @@ struct BudgetLineGroups {
 
     struct Section: Identifiable {
         let bucket: Bucket
-        /// Per month, in the preferred currency: recurring lines only.
+        /// Per month, in the preferred currency: recurring lines that run this
+        /// month only.
         let monthlyTotal: Decimal
         let groups: [CategoryGroup]
         var id: Bucket { bucket }
@@ -54,12 +55,26 @@ struct BudgetLineGroups {
         let averagedMonthly: Decimal?
     }
 
-    init(items: [BudgetItem], preferredCurrency: String, fxSnapshot: FXRateSnapshot?) {
+    /// - Parameter now: the month the totals describe. A recurring line that
+    ///   hasn't started by then ("from March") or has already ended counts as
+    ///   nothing, though it's still listed: the totals say what a month costs
+    ///   now, not what it once did or will.
+    init(
+        items: [BudgetItem],
+        preferredCurrency: String,
+        fxSnapshot: FXRateSnapshot?,
+        now: Date = .now,
+        calendar: Calendar = CategoryBudgetStatus.calendar
+    ) {
         var fxMissing = false
+        let today = calendar.dateComponents([.month, .year], from: now)
         /// A recurring line's share of a month, in the preferred currency.
-        /// One-time lines aren't monthly, so they count as nothing.
+        /// One-time lines aren't monthly, so they count as nothing; nor does
+        /// a line outside its start and end bounds this month.
         func monthly(_ item: BudgetItem) -> Decimal {
-            guard !item.isOneTime else { return 0 }
+            guard !item.isOneTime,
+                  item.isWithinScheduleBounds(month: today.month ?? 1, year: today.year ?? 0)
+            else { return 0 }
             if item.currencyCode == preferredCurrency { return item.monthlyEquivalent }
             guard let fxSnapshot,
                   let converted = CurrencyConverter.convert(

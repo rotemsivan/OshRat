@@ -258,11 +258,16 @@ struct NewTransactionSheet: View {
             _amountCurrencyCode = State(initialValue: copySource.currencyCode)
         }
 
-        if let item = budgetLink?.item {
+        if let budgetLink {
+            let item = budgetLink.item
+            // The occurrence's own month decides the amount. Logging a day
+            // the line doesn't land on (any line can be logged on any day)
+            // falls back to its usual amount rather than zero.
+            let occurrenceAmount = item.occurrenceAmount(on: budgetLink.occurrenceDay)
             _kind = State(initialValue: SheetKind(item.kind))
             _category = State(initialValue: item.category)
             _title = State(initialValue: Self.suggestedTitle(for: item))
-            _amount = State(initialValue: item.plannedAmount)
+            _amount = State(initialValue: occurrenceAmount > 0 ? occurrenceAmount : item.plannedAmount)
             _amountCurrencyCode = State(initialValue: item.currencyCode)
         }
 

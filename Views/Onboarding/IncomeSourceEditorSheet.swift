@@ -87,6 +87,9 @@ struct IncomeSourceEditorSheet: View {
                         onSave(draft)
                         dismiss()
                     }
+                    // A start after the end isn't a missing field: it stays
+                    // disabled, and the schedule section's footer says why.
+                    .disabled(draft.schedule.hasInvalidRange)
                 }
             }
         }
