@@ -136,6 +136,8 @@ struct BudgetVsActualCard: View {
 
             scheduledExtrasNote
                 .frame(maxWidth: .infinity, alignment: .leading)
+            monthChangesNote
+                .frame(maxWidth: .infinity, alignment: .leading)
             fxFootnote
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -215,6 +217,26 @@ struct BudgetVsActualCard: View {
                 .font(Theme.Typography.caption)
                 .foregroundStyle(Theme.Colors.textSecondary)
         }
+    }
+
+    /// Months that differ from their line's usual plan, which the planned
+    /// figures above already include.
+    @ViewBuilder
+    private var monthChangesNote: some View {
+        let count = report.monthChangeCount
+        if count > 0 {
+            Label(monthChangesText(count), systemImage: "pencil.and.list.clipboard")
+                .font(Theme.Typography.caption)
+                .foregroundStyle(Theme.Colors.textSecondary)
+        }
+    }
+
+    /// Hebrew counts one apart from the rest ("שינוי אחד", "3 שינויים").
+    private func monthChangesText(_ count: Int) -> String {
+        let period = period.scope == .month ? String(localized: "לחודש זה") : String(localized: "לשנה זו")
+        return count == 1
+            ? String(localized: "כולל שינוי אחד \(period)")
+            : String(localized: "כולל \(count) שינויים \(period)")
     }
 
     @ViewBuilder

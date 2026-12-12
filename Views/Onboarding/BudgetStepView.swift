@@ -44,7 +44,7 @@ struct BudgetStepView: View {
             IncomeSourceEditorSheet(
                 draft: draft,
                 isNew: isEditingNewIncome,
-                onSave: { saved in
+                onSave: { saved, _ in
                     if isEditingNewIncome {
                         viewModel.addIncome(saved)
                     } else {
@@ -59,7 +59,7 @@ struct BudgetStepView: View {
                 categories: categories,
                 draft: draft,
                 isNew: isEditingNewExpense,
-                onSave: { saved in
+                onSave: { saved, _ in
                     if isEditingNewExpense {
                         viewModel.addExpense(saved)
                     } else {

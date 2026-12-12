@@ -25,14 +25,18 @@ import SwiftData
 /// - **BudgetOccurrenceOverride:** one per line and month, the newest kept
 ///   (the last edit wins, as for any record); one whose line is gone is
 ///   deleted.
+/// - **Split budget lines:** two devices changing the same line "from this
+///   month on" offline each create a piece (`BudgetLineSplitter`). One piece
+///   per series and start month is kept, the most recently edited; the
+///   others' logged transactions and overrides move onto it first.
 ///
 /// Runs when the store opens, whenever the app comes to the front, and after
 /// sync imports changes from another device.
 ///
-/// **Categories are only merged when the store opens** (cold launch), not on
-/// coming to the front or after an import: merging hard-deletes a category,
-/// and a sheet left open could be holding that very row (the hard-delete trap
-/// in CLAUDE.md). Menus hide same-named twins meanwhile (`semanticallyUnique`).
+/// **Categories and split lines are only merged when the store opens** (cold
+/// launch), not on coming to the front or after an import: merging
+/// hard-deletes the row, and a sheet left open could be holding that very row
+/// (the hard-delete trap in CLAUDE.md). Menus hide same-named twins meanwhile (`semanticallyUnique`).
 /// The other rows here are only ever read through live queries, so they're
 /// safe to merge whenever.
 @MainActor
@@ -43,6 +47,11 @@ enum SyncDeduplicator {
             SeedData.prepareCategories(in: context)
         }
         var changed = false
+        if includingCategories {
+            // Before the overrides: pieces merged here bring theirs along,
+            // which may leave two for one month.
+            changed = dedupeSplitLines(in: context) || changed
+        }
         changed = dedupeProfiles(in: context) || changed
         changed = dedupeProgress(in: context) || changed
         changed = keepOne(MascotConfig.self, sortedBy: SortDescriptor(\.createdAt), in: context) || changed
@@ -105,6 +114,31 @@ enum SyncDeduplicator {
                 context.delete(row)
                 changed = true
                 continue
+            }
+        }
+        return changed
+    }
+
+    /// One piece of a split line per series and start month — what two devices
+    /// splitting the same line offline leave behind. Keeps the most recently
+    /// edited and moves the others' logged transactions and overrides to it.
+    static func dedupeSplitLines(in context: ModelContext) -> Bool {
+        let rows = (try? context.fetch(FetchDescriptor<BudgetItem>(
+            predicate: #Predicate { $0.seriesID != nil }
+        ))) ?? []
+        struct Key: Hashable { let series: String; let year: Int?; let month: Int? }
+        let groups = Dictionary(grouping: rows) {
+            Key(series: $0.seriesID ?? "", year: $0.scheduleStartYear, month: $0.scheduleStartMonth)
+        }
+        var changed = false
+        for twins in groups.values where twins.count > 1 {
+            let sorted = twins.sorted { ($0.lastEditedAt ?? .distantPast) > ($1.lastEditedAt ?? .distantPast) }
+            guard let kept = sorted.first else { continue }
+            for twin in sorted.dropFirst() {
+                for transaction in Array(twin.loggedTransactions ?? []) { transaction.budgetItem = kept }
+                for row in Array(twin.overrides ?? []) { row.item = kept }
+                context.delete(twin)
+                changed = true
             }
         }
         return changed

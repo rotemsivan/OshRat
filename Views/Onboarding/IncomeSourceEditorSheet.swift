@@ -7,8 +7,14 @@ import SwiftUI
 struct IncomeSourceEditorSheet: View {
     @State private var draft: IncomeSourceDraft
     private let isNew: Bool
-    private let onSave: (IncomeSourceDraft) -> Void
+    private let onSave: (IncomeSourceDraft, BudgetEditChoice?) -> Void
     private let onCancel: () -> Void
+    /// The month the line was opened for, when it's an existing recurring
+    /// line: the form then starts with the scope picker. `nil` (onboarding,
+    /// a new line) edits the whole line.
+    private let scopeContext: BudgetEditScopeContext?
+    @State private var scope: BudgetEditScope
+    @State private var monthOnly: BudgetMonthOnlyDraft
     /// Set by a save tapped with a required field empty; the empty fields
     /// then show `MissingFieldBadge`.
     @State private var showsMissingFields = false
@@ -20,9 +26,13 @@ struct IncomeSourceEditorSheet: View {
     init(
         draft: IncomeSourceDraft,
         isNew: Bool,
-        onSave: @escaping (IncomeSourceDraft) -> Void,
+        scopeContext: BudgetEditScopeContext? = nil,
+        onSave: @escaping (IncomeSourceDraft, BudgetEditChoice?) -> Void,
         onCancel: @escaping () -> Void
     ) {
+        self.scopeContext = scopeContext
+        self._scope = State(initialValue: scopeContext?.defaultScope ?? .allMonths)
+        self._monthOnly = State(initialValue: scopeContext?.monthOnly ?? .empty)
         self._draft = State(initialValue: draft)
         self.isNew = isNew
         self.onSave = onSave
@@ -32,38 +42,14 @@ struct IncomeSourceEditorSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    HebrewTextField("שם מקור ההכנסה", text: $draft.name, submitLabel: .next)
-                        .missingFieldBadge(showsMissingFields && isNameEmpty)
-                } footer: {
-                    Text("למשל: משכורת, עבודה צדדית, השכרת דירה.")
+                if let scopeContext {
+                    BudgetEditScopeSection(context: scopeContext, scope: $scope)
                 }
-
-                Section {
-                    // Same big amount + inline currency field used across
-                    // the app's money inputs. Row background cleared so only
-                    // the field's own card shows.
-                    BigAmountField(
-                        value: $draft.plannedAmount,
-                        currencyCode: $draft.currencyCode,
-                        supportedCurrencies: supportedCurrencies
-                    )
-                    .listRowBackground(Color.clear)
-                } header: {
-                    Text("סכום מתוכנן")
-                } footer: {
-                    Text("הסכום הצפוי. אם הוא משתנה — רשמו ממוצע משוער ועדכנו בעתיד.")
+                if let scopeContext, scope == .thisMonth {
+                    BudgetMonthOnlySections(context: scopeContext, draft: $monthOnly, showsMissingFields: showsMissingFields)
+                } else {
+                    lineSections
                 }
-
-                // Income doesn't use the averaged sub-monthly cadences (a
-                // salary doesn't arrive "every few days"), so we hide them and
-                // offer only monthly / every-N-months / yearly / one-off.
-                BudgetScheduleSection(
-                    schedule: $draft.schedule,
-                    allowsSubMonthlyCadence: false,
-                    currencyCode: draft.currencyCode,
-                    plannedAmount: draft.plannedAmount
-                )
             }
             .scrollContentBackground(.hidden)
             .background(Theme.Colors.background)
@@ -79,21 +65,71 @@ struct IncomeSourceEditorSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("שמירה") {
-                        guard !isNameEmpty else {
+                        let isMissing = isMonthOnly
+                            ? !BudgetMonthOnlySections.canSave(monthOnly)
+                            : isNameEmpty
+                        guard !isMissing else {
                             showsMissingFields = true
                             MissingFields.signalRefusedSave()
                             return
                         }
-                        onSave(draft)
+                        onSave(draft, choice)
                         dismiss()
                     }
                     // A start after the end isn't a missing field: it stays
                     // disabled, and the schedule section's footer says why.
-                    .disabled(draft.schedule.hasInvalidRange)
+                    .disabled(!isMonthOnly && draft.schedule.hasInvalidRange)
                 }
             }
         }
         .tint(Theme.Colors.accent)
+    }
+
+    private var isMonthOnly: Bool {
+        scopeContext != nil && scope == .thisMonth
+    }
+
+    private var choice: BudgetEditChoice? {
+        scopeContext.map {
+            BudgetEditChoice(scope: scope, month: $0.month, year: $0.year, monthOnly: monthOnly)
+        }
+    }
+
+    /// The whole line's fields: every scope but "only this month".
+    @ViewBuilder
+    private var lineSections: some View {
+        Section {
+            HebrewTextField("שם מקור ההכנסה", text: $draft.name, submitLabel: .next)
+                .missingFieldBadge(showsMissingFields && isNameEmpty)
+        } footer: {
+            Text("למשל: משכורת, עבודה צדדית, השכרת דירה.")
+        }
+
+        Section {
+            // Same big amount + inline currency field used across
+            // the app's money inputs. Row background cleared so only
+            // the field's own card shows.
+            BigAmountField(
+                value: $draft.plannedAmount,
+                currencyCode: $draft.currencyCode,
+                supportedCurrencies: supportedCurrencies
+            )
+            .listRowBackground(Color.clear)
+        } header: {
+            Text("סכום מתוכנן")
+        } footer: {
+            Text("הסכום הצפוי. אם הוא משתנה — רשמו ממוצע משוער ועדכנו בעתיד.")
+        }
+
+        // Income doesn't use the averaged sub-monthly cadences (a
+        // salary doesn't arrive "every few days"), so we hide them and
+        // offer only monthly / every-N-months / yearly / one-off.
+        BudgetScheduleSection(
+            schedule: $draft.schedule,
+            allowsSubMonthlyCadence: false,
+            currencyCode: draft.currencyCode,
+            plannedAmount: draft.plannedAmount
+        )
     }
 
     private var isNameEmpty: Bool {
@@ -105,7 +141,7 @@ struct IncomeSourceEditorSheet: View {
     IncomeSourceEditorSheet(
         draft: IncomeSourceDraft(),
         isNew: true,
-        onSave: { _ in },
+        onSave: { _, _ in },
         onCancel: {}
     )
 }

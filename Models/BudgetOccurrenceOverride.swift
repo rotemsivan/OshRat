@@ -68,8 +68,17 @@ extension BudgetItem {
     /// shows on a month that isn't. Same commitment rule as `setSkipped`: a
     /// raise in the current month doesn't loosen it, a cut tightens it.
     func setAmountOverride(_ amount: Decimal?, month: Int, year: Int, in context: ModelContext, now: Date = .now) {
-        let effective = amount == plannedAmount ? nil : amount
+        let effective = amount == usualMonthAmount ? nil : amount
         updateOverride(month: month, year: year, in: context, now: now) { $0.amount = effective }
+    }
+
+    /// Moves one month's occurrence to another day of the month, or back with
+    /// `nil`. The line's own day clears it too. Only meaningful for a line
+    /// pinned to a day; an averaged line has none to move.
+    func setDayOverride(_ day: Int?, month: Int, year: Int, in context: ModelContext, now: Date = .now) {
+        let effective = day.map { min(max($0, 1), 31) }
+        let stored = effective == scheduleDay ? nil : effective
+        updateOverride(month: month, year: year, in: context, now: now) { $0.day = stored }
     }
 
     /// Finds or creates the month's override, applies `change`, and deletes

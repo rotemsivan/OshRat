@@ -31,10 +31,10 @@ struct BudgetEditorSheet: View {
     /// Selected income line being edited (or a fresh draft when adding).
     /// `pendingIncomeItem` tracks the SwiftData row the draft maps back
     /// to — nil means "new line, insert on save".
-    @State private var editingIncome: IncomeSourceDraft?
+    @State private var editingIncome: BudgetLineEditRequest<IncomeSourceDraft>?
     @State private var pendingIncomeItem: BudgetItem?
 
-    @State private var editingExpense: PlannedExpenseDraft?
+    @State private var editingExpense: BudgetLineEditRequest<PlannedExpenseDraft>?
     @State private var pendingExpenseItem: BudgetItem?
 
     /// The category groups the user has opened (`BudgetLineGroups.CategoryGroup.id`).
@@ -47,15 +47,31 @@ struct BudgetEditorSheet: View {
     let startsAdding: Bool
     @State private var isChoosingNewLine = false
 
-    init(startsAdding: Bool = false) {
+    /// First day of the month on screen (Gregorian, like the lines' months).
+    /// Lines and totals are that month's; editing a recurring line asks how
+    /// far from it the change reaches.
+    @State private var displayedMonth: Date
+
+    /// - Parameter month: any day in the month to open on — the dashboard
+    ///   passes the month its budget card is showing.
+    init(startsAdding: Bool = false, month: Date = .now) {
         self.startsAdding = startsAdding
+        self._displayedMonth = State(initialValue: Self.startOfMonth(month))
+    }
+
+    private static var calendar: Calendar { CategoryBudgetStatus.calendar }
+
+    private static func startOfMonth(_ date: Date) -> Date {
+        calendar.dateInterval(of: .month, for: date)?.start ?? date
     }
 
     var body: some View {
         NavigationStack {
             List {
+                monthHeader
                 incomeSection
                 expenseSections
+                upcomingSection
             }
             .scrollContentBackground(.hidden)
             .background(Theme.Colors.background)
@@ -81,20 +97,22 @@ struct BudgetEditorSheet: View {
                 try? await Task.sleep(for: .milliseconds(450))
                 isChoosingNewLine = true
             }
-            .sheet(item: $editingIncome) { draft in
+            .sheet(item: $editingIncome) { request in
                 IncomeSourceEditorSheet(
-                    draft: draft,
+                    draft: request.draft,
                     isNew: pendingIncomeItem == nil,
-                    onSave: { saved in saveIncome(saved) },
+                    scopeContext: request.scopeContext,
+                    onSave: { saved, choice in saveIncome(saved, choice: choice) },
                     onCancel: {}
                 )
             }
-            .sheet(item: $editingExpense) { draft in
+            .sheet(item: $editingExpense) { request in
                 PlannedExpenseEditorSheet(
                     categories: categories,
-                    draft: draft,
+                    draft: request.draft,
                     isNew: pendingExpenseItem == nil,
-                    onSave: { saved in saveExpense(saved) },
+                    scopeContext: request.scopeContext,
+                    onSave: { saved, choice in saveExpense(saved, choice: choice) },
                     onCancel: {}
                 )
             }
@@ -103,6 +121,63 @@ struct BudgetEditorSheet: View {
     }
 
     // MARK: - Sections
+
+    /// "התקציב של דצמבר 2026" between the two arrows. Under right-to-left the
+    /// earlier month sits on the right (`chevron.backward` mirrors to point
+    /// right), so going back in time reads the way Hebrew does.
+    private var monthHeader: some View {
+        Section {
+            HStack {
+                Button {
+                    shiftMonth(by: -1)
+                } label: {
+                    Label("החודש הקודם", systemImage: "chevron.backward")
+                        .labelStyle(.iconOnly)
+                        .frame(minWidth: 44, minHeight: 44)
+                }
+                Spacer()
+                Text("התקציב של \(monthTitle)")
+                    .font(Theme.Typography.amount)
+                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .multilineTextAlignment(.center)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                Button {
+                    shiftMonth(by: 1)
+                } label: {
+                    Label("החודש הבא", systemImage: "chevron.forward")
+                        .labelStyle(.iconOnly)
+                        .frame(minWidth: 44, minHeight: 44)
+                }
+            }
+            .buttonStyle(.borderless)
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets())
+        }
+    }
+
+    /// Lines that begin after the month on screen — a raise from March, a
+    /// lease from next year, a one-off later on — each with the month it
+    /// starts. Tapping one jumps there, where it can be edited.
+    @ViewBuilder
+    private var upcomingSection: some View {
+        let upcoming = BudgetLineGroups.upcoming(items: budgetItems, after: displayedMonth)
+        if !upcoming.isEmpty {
+            Section {
+                ForEach(upcoming) { line in
+                    Button {
+                        jump(toMonth: line.startMonth, year: line.startYear)
+                    } label: {
+                        UpcomingLineRow(line: line)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint(Text("מעבר לחודש שבו הוא מתחיל"))
+                }
+            } header: {
+                Text("שינויים מתוכננים")
+            }
+        }
+    }
 
     private var incomeSection: some View {
         Section {
@@ -114,9 +189,9 @@ struct BudgetEditorSheet: View {
                 ForEach(incomeItems) { item in
                     Button {
                         pendingIncomeItem = item
-                        editingIncome = IncomeSourceDraft(from: item)
+                        editingIncome = BudgetLineEditRequest(draft: IncomeSourceDraft(from: item), scopeContext: makeScopeContext(for: item))
                     } label: {
-                        IncomeItemRow(item: item)
+                        IncomeItemRow(item: item, month: displayedMonthNumber, year: displayedYear)
                     }
                     .buttonStyle(.plain)
                     .accessibilityHint(Text("הקש לעריכה"))
@@ -192,7 +267,7 @@ struct BudgetEditorSheet: View {
         Button {
             guard let item = budgetItem(line.id) else { return }
             pendingExpenseItem = item
-            editingExpense = PlannedExpenseDraft(from: item)
+            editingExpense = BudgetLineEditRequest(draft: PlannedExpenseDraft(from: item), scopeContext: makeScopeContext(for: item))
         } label: {
             ExpenseLineRow(line: line)
         }
@@ -219,12 +294,43 @@ struct BudgetEditorSheet: View {
 
     private func startNewIncome() {
         pendingIncomeItem = nil
-        editingIncome = IncomeSourceDraft(currencyCode: preferredCurrencyCode)
+        editingIncome = BudgetLineEditRequest(draft: IncomeSourceDraft(currencyCode: preferredCurrencyCode, schedule: newLineSchedule))
     }
 
     private func startNewExpense() {
         pendingExpenseItem = nil
-        editingExpense = PlannedExpenseDraft(currencyCode: preferredCurrencyCode)
+        editingExpense = BudgetLineEditRequest(draft: PlannedExpenseDraft(currencyCode: preferredCurrencyCode, schedule: newLineSchedule))
+    }
+
+    /// A line added while a later month is on screen starts in that month:
+    /// that's why the user went there. On the current month or an earlier
+    /// one it runs as lines always have.
+    private var newLineSchedule: BudgetSchedule {
+        var schedule = BudgetSchedule()
+        if displayedMonth > Self.startOfMonth(.now) {
+            schedule.hasStartDate = true
+            schedule.startDate = displayedMonth
+            // A one-off defaults to the shown month too, should it become one.
+            schedule.oneTimeDate = displayedMonth
+        }
+        return schedule
+    }
+
+    /// The scope picker is offered for recurring lines only; a one-time line
+    /// has one month to begin with.
+    private func makeScopeContext(for item: BudgetItem) -> BudgetEditScopeContext? {
+        guard !item.isOneTime else { return nil }
+        return BudgetEditScopeContext(item: item, month: displayedMonthNumber, year: displayedYear)
+    }
+
+    private func shiftMonth(by months: Int) {
+        guard let moved = Self.calendar.date(byAdding: .month, value: months, to: displayedMonth) else { return }
+        displayedMonth = Self.startOfMonth(moved)
+    }
+
+    private func jump(toMonth month: Int, year: Int) {
+        guard let date = Self.calendar.date(from: DateComponents(year: year, month: month, day: 1)) else { return }
+        withAnimation { displayedMonth = date }
     }
 
     private func expansion(of groupID: String) -> Binding<Bool> {
@@ -238,12 +344,28 @@ struct BudgetEditorSheet: View {
 
     // MARK: - Derived data
 
+    private var displayedMonthNumber: Int { Self.calendar.component(.month, from: displayedMonth) }
+    private var displayedYear: Int { Self.calendar.component(.year, from: displayedMonth) }
+
+    /// "דצמבר 2026".
+    private var monthTitle: String {
+        "\(BudgetSchedule.hebrewMonthName(displayedMonthNumber)) \(String(displayedYear))"
+    }
+
+    /// The income lines that run in the month on screen.
     private var incomeItems: [BudgetItem] {
-        budgetItems.filter { $0.kind == .income }
+        budgetItems.filter {
+            $0.kind == .income && $0.isListed(inMonth: displayedMonthNumber, year: displayedYear)
+        }
     }
 
     private var expenseGroups: BudgetLineGroups {
-        BudgetLineGroups(items: budgetItems, preferredCurrency: preferredCurrencyCode, fxSnapshot: fxSnapshots.first)
+        BudgetLineGroups(
+            items: budgetItems,
+            preferredCurrency: preferredCurrencyCode,
+            fxSnapshot: fxSnapshots.first,
+            now: displayedMonth
+        )
     }
 
     /// The live model behind a snapshot row, looked up only when acting on it.
@@ -257,40 +379,25 @@ struct BudgetEditorSheet: View {
 
     // MARK: - Persistence
 
-    /// Every budget change goes through `BudgetCommitmentService.change`, so
-    /// this month's plan is written down before it and can only tighten after
-    /// it — the budget achievements judge the month against that.
-    private func saveIncome(_ draft: IncomeSourceDraft) {
-        BudgetCommitmentService.change(in: modelContext) {
-            if let existing = pendingIncomeItem {
-                draft.apply(to: existing)
-            } else {
-                let item = BudgetItem(kind: .income)
-                draft.apply(to: item)
-                modelContext.insert(item)
-            }
+    /// Saved through `BudgetLineEditing`, shared with the calendar: inside
+    /// `BudgetCommitmentService.change`, and as far as the editor's scope
+    /// reaches (only this month, from it on, or every month).
+    private func saveIncome(_ draft: IncomeSourceDraft, choice: BudgetEditChoice?) {
+        BudgetLineEditing.save(existing: pendingIncomeItem, kind: .income, choice: choice, in: modelContext) {
+            draft.apply(to: $0)
         }
         pendingIncomeItem = nil
     }
 
-    private func saveExpense(_ draft: PlannedExpenseDraft) {
-        var saved: BudgetItem?
-        BudgetCommitmentService.change(in: modelContext) {
-            if let existing = pendingExpenseItem {
-                draft.apply(to: existing)
-                saved = existing
-            } else {
-                let item = BudgetItem(kind: .expense)
-                draft.apply(to: item)
-                modelContext.insert(item)
-                saved = item
-            }
+    private func saveExpense(_ draft: PlannedExpenseDraft, choice: BudgetEditChoice?) {
+        let saved = BudgetLineEditing.save(existing: pendingExpenseItem, kind: .expense, choice: choice, in: modelContext) {
+            draft.apply(to: $0)
         }
         pendingExpenseItem = nil
         // Open the line's category, so a new line — or one moved to another
         // category — is in view where it landed rather than in a closed group.
-        if let saved, let groupID = BudgetLineGroups(
-            items: [saved], preferredCurrency: preferredCurrencyCode, fxSnapshot: nil
+        if let groupID = BudgetLineGroups(
+            items: [saved], preferredCurrency: preferredCurrencyCode, fxSnapshot: nil, now: displayedMonth
         ).groupID(containing: saved.persistentModelID) {
             expandedCategories.insert(groupID)
         }
@@ -321,13 +428,19 @@ struct BudgetEditorSheet: View {
 
 // MARK: - Rows
 
-/// Income line row — green dot + name on the leading edge, monthly
-/// amount on the trailing edge. Mirrors `IncomeDraftRow` in
-/// `BudgetStepView` so the two surfaces read the same.
+/// Income line row — green dot + name on the leading edge, the month's
+/// amount on the trailing edge. Mirrors `IncomeDraftRow` in `BudgetStepView`
+/// so the two surfaces read the same. A skipped month is struck through, and
+/// a month with its own amount shows the usual one struck through under it,
+/// as the calendar's day rows do.
 private struct IncomeItemRow: View {
     let item: BudgetItem
+    let month: Int
+    let year: Int
 
     var body: some View {
+        let isSkipped = item.isSkipped(month: month, year: year)
+        let isRepriced = !isSkipped && item.hasAmountOverride(month: month, year: year)
         HStack(spacing: Theme.Spacing.sm) {
             Circle()
                 .fill(Theme.Colors.income)
@@ -336,24 +449,88 @@ private struct IncomeItemRow: View {
                 Text(item.name.isEmpty ? "ללא שם" : item.name)
                     .font(Theme.Typography.body)
                     .foregroundStyle(Theme.Colors.textPrimary)
-                // Only surface the cadence when it's something other than a
-                // plain "every month" line, so common salaries stay quiet.
-                if showsSchedule {
-                    Text(item.scheduleDescription)
+                    .strikethrough(isSkipped)
+                if let status = statusLine(isSkipped: isSkipped, isRepriced: isRepriced) {
+                    Text(status)
                         .font(Theme.Typography.caption)
                         .foregroundStyle(Theme.Colors.textSecondary)
                 }
             }
             Spacer()
-            Text(item.plannedAmount.formatted(.currency(code: item.currencyCode)))
+            MonthAmountColumn(
+                amount: isRepriced ? item.occurrenceAmount(inMonth: month, year: year) : item.plannedAmount,
+                usualAmount: isRepriced ? item.plannedAmount : nil,
+                isSkipped: isSkipped,
+                currencyCode: item.currencyCode
+            )
+        }
+    }
+
+    /// The month's mark, then the cadence when it's something other than a
+    /// plain "every month" line (common salaries stay quiet).
+    private func statusLine(isSkipped: Bool, isRepriced: Bool) -> String? {
+        let mark: String? = isSkipped
+            ? String(localized: "דילוג בחודש זה")
+            : isRepriced ? String(localized: "שונה לחודש זה") : nil
+        let schedule = item.hasNoteworthySchedule ? item.scheduleDescription : nil
+        let parts = [mark, schedule].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+}
+
+/// The amount column shared by the editor's rows: the month's amount, struck
+/// through when the month is skipped, with the usual amount struck through
+/// under it when the month has its own.
+private struct MonthAmountColumn: View {
+    let amount: Decimal
+    let usualAmount: Decimal?
+    let isSkipped: Bool
+    let currencyCode: String
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 2) {
+            Text(amount.formatted(.currency(code: currencyCode)))
+                .font(Theme.Typography.amount)
+                .foregroundStyle(isSkipped ? Theme.Colors.textSecondary : Theme.Colors.textPrimary)
+                .strikethrough(isSkipped)
+                .monospacedDigit()
+            if let usualAmount {
+                Text(usualAmount.formatted(.currency(code: currencyCode)))
+                    .font(Theme.Typography.caption)
+                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .strikethrough()
+                    .monospacedDigit()
+                    .accessibilityLabel(Text("במקום \(usualAmount.formatted(.currency(code: currencyCode)))"))
+            }
+        }
+    }
+}
+
+/// A line that hasn't begun by the month on screen: what it is, the month it
+/// starts ("החל ממרץ 2027"), and its amount.
+private struct UpcomingLineRow: View {
+    let line: BudgetLineGroups.UpcomingLine
+
+    var body: some View {
+        HStack(spacing: Theme.Spacing.sm) {
+            Circle()
+                .fill(line.kind == .income ? Theme.Colors.income : Theme.Colors.expense)
+                .frame(width: 10, height: 10)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(line.title)
+                    .font(Theme.Typography.body)
+                    .foregroundStyle(Theme.Colors.textPrimary)
+                Text("החל מ\(BudgetSchedule.hebrewMonthName(line.startMonth)) \(String(line.startYear))")
+                    .font(Theme.Typography.caption)
+                    .foregroundStyle(Theme.Colors.textSecondary)
+            }
+            Spacer()
+            Text(line.amount.formatted(.currency(code: line.currencyCode)))
                 .font(Theme.Typography.amount)
                 .foregroundStyle(Theme.Colors.textPrimary)
                 .monospacedDigit()
         }
-    }
-
-    private var showsSchedule: Bool {
-        item.hasNoteworthySchedule
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -420,7 +597,9 @@ private struct CategoryGroupLabel: View {
 }
 
 /// One budget line inside its category: its note (or schedule), the schedule
-/// underneath, and the amount with a monthly figure for sub-monthly cadences.
+/// underneath, and the month's amount with a monthly figure for sub-monthly
+/// cadences. Marks a skipped month or one with its own amount, as the
+/// calendar's day rows do.
 private struct ExpenseLineRow: View {
     let line: BudgetLineGroups.Line
 
@@ -430,8 +609,9 @@ private struct ExpenseLineRow: View {
                 Text(line.title)
                     .font(Theme.Typography.body)
                     .foregroundStyle(Theme.Colors.textPrimary)
-                if let subtitle = line.subtitle {
-                    Text(subtitle)
+                    .strikethrough(line.isSkipped)
+                if let status {
+                    Text(status)
                         .font(Theme.Typography.caption)
                         .foregroundStyle(Theme.Colors.textSecondary)
                 }
@@ -440,18 +620,29 @@ private struct ExpenseLineRow: View {
             Spacer()
 
             VStack(alignment: .trailing, spacing: 2) {
-                Text(line.amount.formatted(.currency(code: line.currencyCode)))
-                    .font(Theme.Typography.amount)
-                    .foregroundStyle(Theme.Colors.textPrimary)
-                    .monospacedDigit()
+                MonthAmountColumn(
+                    amount: line.amount,
+                    usualAmount: line.averagedMonthly == nil ? line.usualAmount : nil,
+                    isSkipped: line.isSkipped,
+                    currencyCode: line.currencyCode
+                )
                 if let monthly = line.averagedMonthly {
                     Text("~\(monthly.formatted(.currency(code: line.currencyCode))) חודשי")
                         .font(Theme.Typography.caption)
                         .foregroundStyle(Theme.Colors.textSecondary)
+                        .strikethrough(line.isSkipped)
                         .monospacedDigit()
                 }
             }
         }
+    }
+
+    private var status: String? {
+        let mark: String? = line.isSkipped
+            ? String(localized: "דילוג בחודש זה")
+            : line.usualAmount != nil ? String(localized: "שונה לחודש זה") : nil
+        let parts = [mark, line.subtitle].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 }
 

@@ -21,8 +21,14 @@ struct PlannedExpenseEditorSheet: View {
     /// then show `MissingFieldBadge`.
     @State private var showsMissingFields = false
     private let isNew: Bool
-    private let onSave: (PlannedExpenseDraft) -> Void
+    private let onSave: (PlannedExpenseDraft, BudgetEditChoice?) -> Void
     private let onCancel: () -> Void
+    /// The month the line was opened for, when it's an existing recurring
+    /// line: the form then starts with the scope picker. `nil` (onboarding,
+    /// a new line) edits the whole line.
+    private let scopeContext: BudgetEditScopeContext?
+    @State private var scope: BudgetEditScope
+    @State private var monthOnly: BudgetMonthOnlyDraft
 
     @Environment(\.dismiss) private var dismiss
 
@@ -32,9 +38,13 @@ struct PlannedExpenseEditorSheet: View {
         categories: [Category],
         draft: PlannedExpenseDraft,
         isNew: Bool,
-        onSave: @escaping (PlannedExpenseDraft) -> Void,
+        scopeContext: BudgetEditScopeContext? = nil,
+        onSave: @escaping (PlannedExpenseDraft, BudgetEditChoice?) -> Void,
         onCancel: @escaping () -> Void
     ) {
+        self.scopeContext = scopeContext
+        self._scope = State(initialValue: scopeContext?.defaultScope ?? .allMonths)
+        self._monthOnly = State(initialValue: scopeContext?.monthOnly ?? .empty)
         self.categories = categories
         self._draft = State(initialValue: draft)
         self.isNew = isNew
@@ -45,15 +55,22 @@ struct PlannedExpenseEditorSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                categorySection
-                noteSection
-                amountSection
-                BudgetScheduleSection(
-                    schedule: $draft.schedule,
-                    allowsSubMonthlyCadence: true,
-                    currencyCode: draft.currencyCode,
-                    plannedAmount: draft.plannedAmount
-                )
+                if let scopeContext {
+                    BudgetEditScopeSection(context: scopeContext, scope: $scope)
+                }
+                if let scopeContext, scope == .thisMonth {
+                    BudgetMonthOnlySections(context: scopeContext, draft: $monthOnly, showsMissingFields: showsMissingFields)
+                } else {
+                    categorySection
+                    noteSection
+                    amountSection
+                    BudgetScheduleSection(
+                        schedule: $draft.schedule,
+                        allowsSubMonthlyCadence: true,
+                        currencyCode: draft.currencyCode,
+                        plannedAmount: draft.plannedAmount
+                    )
+                }
             }
             .scrollContentBackground(.hidden)
             .background(Theme.Colors.background)
@@ -69,21 +86,34 @@ struct PlannedExpenseEditorSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("שמירה") {
-                        guard draft.category != nil else {
+                        let isMissing = isMonthOnly
+                            ? !BudgetMonthOnlySections.canSave(monthOnly)
+                            : draft.category == nil
+                        guard !isMissing else {
                             showsMissingFields = true
                             MissingFields.signalRefusedSave()
                             return
                         }
-                        onSave(draft)
+                        onSave(draft, choice)
                         dismiss()
                     }
                     // A start after the end isn't a missing field: it stays
                     // disabled, and the schedule section's footer says why.
-                    .disabled(draft.schedule.hasInvalidRange)
+                    .disabled(!isMonthOnly && draft.schedule.hasInvalidRange)
                 }
             }
         }
         .tint(Theme.Colors.accent)
+    }
+
+    private var isMonthOnly: Bool {
+        scopeContext != nil && scope == .thisMonth
+    }
+
+    private var choice: BudgetEditChoice? {
+        scopeContext.map {
+            BudgetEditChoice(scope: scope, month: $0.month, year: $0.year, monthOnly: monthOnly)
+        }
     }
 
     // MARK: - Sections
@@ -185,7 +215,7 @@ struct PlannedExpenseEditorSheet: View {
         categories: [],
         draft: PlannedExpenseDraft(),
         isNew: true,
-        onSave: { _ in },
+        onSave: { _, _ in },
         onCancel: {}
     )
 }

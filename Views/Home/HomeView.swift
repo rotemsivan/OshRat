@@ -413,7 +413,12 @@ struct HomeView: View {
             }
         }
         .sheet(isPresented: $isEditingBudget, onDismiss: { budgetEditorStartsAdding = false }) {
-            BudgetEditorSheet(startsAdding: budgetEditorStartsAdding)
+            // Opens on the month the budget card is showing; the widget's
+            // "add a line" starts from today's month.
+            BudgetEditorSheet(
+                startsAdding: budgetEditorStartsAdding,
+                month: budgetEditorStartsAdding ? .now : budgetPeriod.anchor
+            )
         }
         .sheet(item: $budgetLogRequest) { request in
             if let item = budgetItems.first(where: { $0.persistentModelID == request.itemID }) {

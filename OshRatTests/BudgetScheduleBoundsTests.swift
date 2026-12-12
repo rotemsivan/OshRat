@@ -183,8 +183,8 @@ struct BudgetScheduleBoundsTests {
 
     // MARK: Readers
 
-    /// The editor's totals are this month's: a line from next year is listed
-    /// but costs nothing yet, and an ended one costs nothing any more.
+    /// The editor's totals are the shown month's: a line from next year costs
+    /// nothing yet, and an ended one costs nothing any more.
     @Test func editorTotalsLeaveOutLinesOutsideTheirBounds() throws {
         let context = try Self.makeContext()
         let housing = Category(name: "דיור", kind: .expense, nature: .need)
@@ -198,7 +198,9 @@ struct BudgetScheduleBoundsTests {
 
         let groups = BudgetLineGroups(items: items, preferredCurrency: "ILS", fxSnapshot: nil, now: Self.date(2027, 3, 15))
         #expect(groups.sections.first?.monthlyTotal == 4000)
-        #expect(groups.sections.first?.groups.first?.lines.count == 3)
+        // The editor shows one month: lines outside it aren't listed there
+        // (a later one appears under "שינויים מתוכננים" instead).
+        #expect(groups.sections.first?.groups.first?.lines.count == 1)
     }
 
     /// The month's plan, as the dashboard and the achievements read it,

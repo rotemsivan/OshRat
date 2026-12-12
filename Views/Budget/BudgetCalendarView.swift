@@ -52,9 +52,9 @@ struct BudgetCalendarView: View {
     /// Day the user has tapped (start-of-day), if any.
     @State private var selectedDay: Date? = Calendar.current.startOfDay(for: .now)
 
-    @State private var editingIncome: IncomeSourceDraft?
+    @State private var editingIncome: BudgetLineEditRequest<IncomeSourceDraft>?
     @State private var pendingIncomeItem: BudgetItem?
-    @State private var editingExpense: PlannedExpenseDraft?
+    @State private var editingExpense: BudgetLineEditRequest<PlannedExpenseDraft>?
     @State private var pendingExpenseItem: BudgetItem?
     /// The occurrence the wallet swipe is logging, as an id + day (not the
     /// model — see `CalendarDayEntry`).
@@ -118,20 +118,22 @@ struct BudgetCalendarView: View {
                 }
             }
         }
-        .sheet(item: $editingIncome) { draft in
+        .sheet(item: $editingIncome) { request in
             IncomeSourceEditorSheet(
-                draft: draft,
+                draft: request.draft,
                 isNew: pendingIncomeItem == nil,
-                onSave: saveIncome,
+                scopeContext: request.scopeContext,
+                onSave: { saved, choice in saveIncome(saved, choice: choice) },
                 onCancel: {}
             )
         }
-        .sheet(item: $editingExpense) { draft in
+        .sheet(item: $editingExpense) { request in
             PlannedExpenseEditorSheet(
                 categories: categories,
-                draft: draft,
+                draft: request.draft,
                 isNew: pendingExpenseItem == nil,
-                onSave: saveExpense,
+                scopeContext: request.scopeContext,
+                onSave: { saved, choice in saveExpense(saved, choice: choice) },
                 onCancel: {}
             )
         }
@@ -322,23 +324,28 @@ struct BudgetCalendarView: View {
 
     private func addIncome() {
         pendingIncomeItem = nil
-        editingIncome = IncomeSourceDraft(currencyCode: preferredCurrencyCode, schedule: seededSchedule())
+        editingIncome = BudgetLineEditRequest(draft: IncomeSourceDraft(currencyCode: preferredCurrencyCode, schedule: seededSchedule()))
     }
 
     private func addExpense() {
         pendingExpenseItem = nil
-        editingExpense = PlannedExpenseDraft(currencyCode: preferredCurrencyCode, schedule: seededSchedule())
+        editingExpense = BudgetLineEditRequest(draft: PlannedExpenseDraft(currencyCode: preferredCurrencyCode, schedule: seededSchedule()))
     }
 
     private func edit(_ entry: CalendarDayEntry) {
         guard let item = budgetItem(for: entry.id) else { return }
+        // A recurring line is edited from this row's month: only it, from it
+        // on, or every month. A one-time line has only the one month anyway.
+        let scopeContext = item.isOneTime
+            ? nil
+            : BudgetEditScopeContext(item: item, month: entry.month, year: entry.year)
         switch item.kind {
         case .income:
             pendingIncomeItem = item
-            editingIncome = IncomeSourceDraft(from: item)
+            editingIncome = BudgetLineEditRequest(draft: IncomeSourceDraft(from: item), scopeContext: scopeContext)
         case .expense:
             pendingExpenseItem = item
-            editingExpense = PlannedExpenseDraft(from: item)
+            editingExpense = BudgetLineEditRequest(draft: PlannedExpenseDraft(from: item), scopeContext: scopeContext)
         }
     }
 
@@ -412,31 +419,19 @@ struct BudgetCalendarView: View {
         }
     }
 
-    /// Every budget change goes through `BudgetCommitmentService.change`, so
-    /// this month's plan is written down before it and can only tighten after
-    /// it — the budget achievements judge the month against that.
-    private func saveIncome(_ draft: IncomeSourceDraft) {
-        BudgetCommitmentService.change(in: modelContext) {
-            if let existing = pendingIncomeItem {
-                draft.apply(to: existing)
-            } else {
-                let item = BudgetItem(kind: .income)
-                draft.apply(to: item)
-                modelContext.insert(item)
-            }
+    /// Saved through `BudgetLineEditing`, shared with the budget editor:
+    /// inside `BudgetCommitmentService.change`, and as far as the editor's
+    /// scope reaches (only this month, from it on, or every month).
+    private func saveIncome(_ draft: IncomeSourceDraft, choice: BudgetEditChoice?) {
+        BudgetLineEditing.save(existing: pendingIncomeItem, kind: .income, choice: choice, in: modelContext) {
+            draft.apply(to: $0)
         }
         pendingIncomeItem = nil
     }
 
-    private func saveExpense(_ draft: PlannedExpenseDraft) {
-        BudgetCommitmentService.change(in: modelContext) {
-            if let existing = pendingExpenseItem {
-                draft.apply(to: existing)
-            } else {
-                let item = BudgetItem(kind: .expense)
-                draft.apply(to: item)
-                modelContext.insert(item)
-            }
+    private func saveExpense(_ draft: PlannedExpenseDraft, choice: BudgetEditChoice?) {
+        BudgetLineEditing.save(existing: pendingExpenseItem, kind: .expense, choice: choice, in: modelContext) {
+            draft.apply(to: $0)
         }
         pendingExpenseItem = nil
     }

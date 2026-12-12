@@ -44,6 +44,11 @@ struct BudgetVsActual {
     /// bill, a one-off gift) that won't be there next month — the card flags it
     /// so the planned total never reads as wrong without context.
     let hasScheduledExtras: Bool
+    /// How many months of recurring lines in the period differ from their
+    /// usual selves — a month's own amount, a skip or a moved day
+    /// (`BudgetOccurrenceOverride`) — so the card can say the plan includes
+    /// them ("כולל 2 שינויים לחודש זה").
+    var monthChangeCount: Int = 0
 
     // MARK: - Derived
 
@@ -263,6 +268,13 @@ extension BudgetVsActual {
         self.hasScheduledExtras = budgetItems.contains { item in
             !item.landsEveryMonth
                 && plannedMonths.contains { item.appliesTo(month: $0, year: year) }
+        }
+        // `appliesToSchedule`, not `appliesTo`: a skipped month is a change too.
+        self.monthChangeCount = budgetItems.reduce(0) { count, item in
+            count + plannedMonths.filter { month in
+                item.appliesToSchedule(month: month, year: year)
+                    && item.override(month: month, year: year)?.changesAnything == true
+            }.count
         }
         // Set last so every `convert` call above has had its chance to flip it.
         self.fxUnavailable = fxMissing

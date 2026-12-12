@@ -84,6 +84,12 @@ final class BudgetItem {
     var scheduleEndMonth: Int?
     var scheduleEndYear: Int?
 
+    /// Links the pieces of a line that was changed "from this month on"
+    /// (`BudgetLineSplitter`): the old row ends the month before, a copy
+    /// carries on from that month, and both share this id. `nil` for a line
+    /// that was never split. Not in `editableFields`: the user never edits it.
+    var seriesID: String?
+
     var category: Category?
 
     /// When this line was last created or changed. The budget achievements
@@ -424,6 +430,32 @@ final class BudgetItem {
     /// Whether this month's amount differs from the line's usual one.
     func hasAmountOverride(month: Int, year: Int) -> Bool {
         override(month: month, year: year)?.amount != nil
+    }
+
+    /// What a month of this line normally costs, in the terms a month's
+    /// override amount is written in: one occurrence for a landing cadence,
+    /// the month's total for an averaged one (every N days or weeks).
+    var usualMonthAmount: Decimal {
+        recurrenceUnit.isAveraged ? monthlyEquivalent : plannedAmount
+    }
+
+    /// Whether the budget editor lists the line under the given month: a
+    /// one-time line in its own month, a recurring one inside its bounds.
+    func isListed(inMonth month: Int, year: Int) -> Bool {
+        if isOneTime { return scheduleMonth == month && scheduleYear == year }
+        return isWithinScheduleBounds(month: month, year: year)
+    }
+
+    /// Whether the line only begins after the given month: a recurring line
+    /// whose start bound is later, or a one-time line dated later. The budget
+    /// editor shows these as "שינויים מתוכננים".
+    func beginsAfter(month: Int, year: Int) -> Bool {
+        if isOneTime {
+            guard let lineMonth = scheduleMonth, let lineYear = scheduleYear else { return false }
+            return (lineYear, lineMonth) > (year, month)
+        }
+        guard let startMonth = scheduleStartMonth, let startYear = scheduleStartYear else { return false }
+        return (startYear, startMonth) > (year, month)
     }
 
     /// Floored modulo (result has the divisor's sign), so phase maths work
