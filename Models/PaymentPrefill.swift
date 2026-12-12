@@ -40,8 +40,18 @@ struct PaymentPrefill: Identifiable, Equatable, Codable {
     /// come back for it from the transactions list, instead of coming up by
     /// itself. Optional, so payments stored before skipping existed decode.
     var skippedAt: Date? = nil
+    /// Set while the payment is on screen in `PaymentQueueSheet`. Its file
+    /// stays on disk until it's saved or cancelled, so a sheet that never
+    /// appeared, or an app that iOS closed with the sheet up, loses nothing:
+    /// the next launch clears the mark (`IncomingPaymentRouter.init`) and the
+    /// payment comes up again. Payments used to be deleted from disk the
+    /// moment they were picked for the screen, and when that happened with
+    /// the app in the background, iOS closing it took the payment with it.
+    /// Optional, so older payments decode.
+    var presentedAt: Date? = nil
 
     var isSkipped: Bool { skippedAt != nil }
+    var isClaimed: Bool { presentedAt != nil }
 
     /// How long a payment waits to be logged — whether for its notification
     /// to be tapped or after being skipped — before it's deleted unlogged.
@@ -49,8 +59,15 @@ struct PaymentPrefill: Identifiable, Equatable, Codable {
     /// enough that the list doesn't collect a month of stale coffees.
     static let freshness: TimeInterval = 7 * 24 * 60 * 60
 
+    /// How long an empty payment that was parked on arrival waits
+    /// (`PaymentInbox.deliver`). A day: long enough to fill in a real payment
+    /// that Wallet handed over with no details, short enough that daily
+    /// transit taps don't pile up.
+    static let emptyFreshness: TimeInterval = 24 * 60 * 60
+
     func isFresh(at now: Date = .now) -> Bool {
-        now.timeIntervalSince(receivedAt) <= Self.freshness
+        let limit = hasPaymentDetails || !isSkipped ? Self.freshness : Self.emptyFreshness
+        return now.timeIntervalSince(receivedAt) <= limit
     }
 
     /// The raw strings trimmed, with an empty one treated as absent — a
@@ -59,9 +76,20 @@ struct PaymentPrefill: Identifiable, Equatable, Codable {
     var trimmedCardName: String? { Self.nonEmpty(cardName) }
 
     /// Whether any of the three details arrived at all — false means the
-    /// automation's fields weren't connected to the payment.
+    /// automation's fields weren't connected to the payment. This is about
+    /// the setup's wiring (`setupVerdict`), not whether there's a payment to
+    /// log: see `hasPaymentDetails`.
     var receivedAnything: Bool {
-        (amount ?? 0) > 0 || trimmedMerchant != nil || trimmedCardName != nil
+        hasPaymentDetails || trimmedCardName != nil
+    }
+
+    /// Whether the payment itself came through: an amount or a merchant.
+    /// The card name alone doesn't count, because it comes from the
+    /// automation's trigger rather than from the payment, so a repeat run
+    /// with nothing else still carries it. Counting it is how such a run
+    /// once passed as a real payment and opened an empty sheet.
+    var hasPaymentDetails: Bool {
+        (amount ?? 0) > 0 || trimmedMerchant != nil
     }
 
     // MARK: - Checking the setup

@@ -35,6 +35,7 @@ struct PaymentSetupCheckCard: View {
             } else {
                 notYet
             }
+            PaymentDeliveryLogSection(refreshKey: router.lastReceived?.id)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .tint(Theme.Colors.accent)
@@ -293,4 +294,111 @@ private struct SetupFieldRow: View {
         .padding()
         .background(Theme.Colors.background)
         .environment(\.layoutDirection, .rightToLeft)
+}
+
+/// "יומן קבלה": the last runs of the action and what became of each payment
+/// (`PaymentInbox.deliveryLog`), to trace a payment that never came up.
+/// Collapsed by default; it's for diagnosing, not for every visit. The
+/// share button hands over the raw file, which holds no amounts or names,
+/// only which details arrived.
+private struct PaymentDeliveryLogSection: View {
+    /// Changes when a new payment arrives, so an open log refreshes.
+    let refreshKey: UUID?
+
+    @State private var isExpanded = false
+    @State private var entries: [PaymentInbox.LogEntry] = []
+
+    private static let visibleCount = 20
+
+    var body: some View {
+        DisclosureGroup(isExpanded: $isExpanded) {
+            VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+                if entries.isEmpty {
+                    Text("עוד לא נרשמו הפעלות של הקיצור.")
+                        .font(Theme.Typography.caption)
+                        .foregroundStyle(Theme.Colors.textSecondary)
+                } else {
+                    ForEach(entries.prefix(Self.visibleCount)) { entry in
+                        PaymentDeliveryLogRow(entry: entry)
+                    }
+                    if let url = PaymentInbox.deliveryLogURL {
+                        ShareLink(item: url) {
+                            Label("שיתוף היומן", systemImage: "square.and.arrow.up")
+                                .font(Theme.Typography.caption)
+                        }
+                    }
+                }
+            }
+            .padding(.top, Theme.Spacing.sm)
+        } label: {
+            Text("יומן קבלה")
+                .font(Theme.Typography.caption.weight(.semibold))
+                .foregroundStyle(Theme.Colors.textSecondary)
+        }
+        .task(id: LogKey(isExpanded: isExpanded, refreshKey: refreshKey)) {
+            guard isExpanded else { return }
+            entries = PaymentInbox.deliveryLog()
+        }
+    }
+
+    private struct LogKey: Equatable {
+        let isExpanded: Bool
+        let refreshKey: UUID?
+    }
+}
+
+/// One line of the log: when, what happened, where it ran, and which
+/// details arrived.
+private struct PaymentDeliveryLogRow: View {
+    let entry: PaymentInbox.LogEntry
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(eventTitle)
+                    .font(Theme.Typography.caption.weight(.semibold))
+                    .foregroundStyle(Theme.Colors.textPrimary)
+                Spacer(minLength: Theme.Spacing.sm)
+                Text(entry.date, format: .dateTime.day().month().hour().minute())
+                    .font(Theme.Typography.caption)
+                    .foregroundStyle(Theme.Colors.textSecondary)
+            }
+            Text(details)
+                .font(Theme.Typography.caption)
+                .foregroundStyle(Theme.Colors.textSecondary)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var eventTitle: String {
+        switch entry.event {
+        case "queued": String(localized: "תשלום נשמר")
+        case "parked-empty": String(localized: "הגיע בלי פרטים · ממתין ברשימה")
+        case "ignored-duplicate": String(localized: "הפעלה כפולה · לא נשמר")
+        case "notification-posted": String(localized: "התראה נשלחה")
+        case "notification-notAllowed": String(localized: "ההתראות כבויות")
+        case "notification-failed": String(localized: "ההתראה נכשלה")
+        case "claimed": String(localized: "הוצג לרישום")
+        case "finished": String(localized: "נרשם או בוטל")
+        case "released": String(localized: "הוחזר לתור")
+        case "skipped": String(localized: "דילוג")
+        case "expired": String(localized: "פג תוקף")
+        case "error": String(localized: "שגיאה")
+        default: entry.event
+        }
+    }
+
+    /// "ברקע · סכום ✓ בית עסק ✗ כרטיס ✓", or the error's text.
+    private var details: String {
+        var parts = [entry.process == "extension"
+            ? String(localized: "ברקע")
+            : String(localized: "באפליקציה")]
+        if let amount = entry.amount, let merchant = entry.merchant, let card = entry.card {
+            parts.append(String(localized: "סכום \(mark(amount)) בית עסק \(mark(merchant)) כרטיס \(mark(card))"))
+        }
+        if let note = entry.note { parts.append(note) }
+        return parts.joined(separator: " · ")
+    }
+
+    private func mark(_ arrived: Bool) -> String { arrived ? "✓" : "✗" }
 }

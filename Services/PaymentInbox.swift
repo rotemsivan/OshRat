@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// Where waiting Apple Pay payments live on disk — in the **App Group**, the
 /// one place both processes that handle them can reach.
@@ -120,60 +121,84 @@ enum PaymentInbox {
         /// `replaced` are empty payments from the same tap that arrived just
         /// before it and were removed, whose notifications should go too.
         case queued(replaced: [UUID])
-        /// Recorded for the setup check only (see `deliver`).
-        case ignoredEmpty
+        /// An empty payment, kept but parked (see `deliver`): it waits in the
+        /// transactions list's "N תשלומים ממתינים" without a notification.
+        case parkedEmpty
+        /// The same tap's repeat run, right after a detailed one: dropped.
+        case ignoredDuplicate
     }
 
-    /// A payment the automation just delivered.
+    /// A payment the automation just delivered. Throws if it couldn't be
+    /// saved, so the intent can say so instead of posting a notification
+    /// with nothing behind it.
     ///
-    /// **An empty one is dropped once the setup is known to work** — when a
-    /// payment with details arrived in the last `emptyAfterDetailedWindow`.
-    /// The automation then demonstrably reads the payment, so a delivery
-    /// with nothing in it is the automation running twice for one tap, or a
-    /// tap that has no payment details (a transit gate, a pass). Queued, it
-    /// was a blank sheet to dismiss. It's still recorded as the last
-    /// delivery (outside the duplicate window), so if the setup really does
-    /// break, the setup check and Settings say so.
+    /// A payment **with details** (an amount or a merchant) is queued, and
+    /// replaces any empty run of the same tap that got here first.
     ///
-    /// Before the first detailed payment, an empty one *is* queued: it's how
-    /// a setup slip is noticed, and its notification says to check it.
+    /// An **empty** one, once the setup is known to work (a detailed payment
+    /// arrived in the last `emptyAfterDetailedWindow`):
+    /// - within `duplicateWindow` of a detailed one, it's that tap running
+    ///   twice, and it's dropped;
+    /// - otherwise it's **parked**: queued as skipped, with no notification,
+    ///   for `PaymentPrefill.emptyFreshness`. Wallet sometimes hands over a
+    ///   real payment with no amount and no merchant (Apple forums, thread
+    ///   797233), and dropping those is how payments went missing. Parked,
+    ///   it can still be filled in by hand from the transactions list, and
+    ///   a transit tap just expires. A detailed run arriving later replaces it.
+    ///
+    /// Before the first detailed payment, an empty one is queued with a
+    /// notification: it's how a setup slip is noticed.
     @discardableResult
-    static func deliver(_ payment: PaymentPrefill) -> Delivery {
-        if payment.receivedAnything {
-            write(payment, to: lastDetailedFile)
-            write(payment, to: lastReceivedFile)
-            // The same tap's empty run, if it got here first.
+    static func deliver(_ payment: PaymentPrefill) throws -> Delivery {
+        let delivery = try decide(payment)
+        log(.delivered(payment, delivery))
+        return delivery
+    }
+
+    private static func decide(_ payment: PaymentPrefill) throws -> Delivery {
+        if payment.hasPaymentDetails {
+            // The payment itself first: it's the one thing that must not be lost.
+            try append(payment)
+            try? write(payment, to: lastDetailedFile)
+            try? write(payment, to: lastReceivedFile)
+            // The same tap's empty run, if it got here first — unless it's on
+            // screen right now.
             var replaced: [UUID] = []
             update { queue in
                 let duplicates = queue.filter {
-                    !$0.receivedAnything && !$0.isSkipped
+                    $0.id != payment.id && !$0.hasPaymentDetails && !$0.isClaimed
                         && abs($0.receivedAt.timeIntervalSince(payment.receivedAt)) <= duplicateWindow
                 }
                 replaced = duplicates.map(\.id)
                 queue.removeAll { replaced.contains($0.id) }
             }
-            append(payment)
             return .queued(replaced: replaced)
         }
-        let lastDetailed = lastDetailed()
-        let sinceDetailed = lastDetailed.map { payment.receivedAt.timeIntervalSince($0.receivedAt) }
+        let sinceDetailed = lastDetailed().map { payment.receivedAt.timeIntervalSince($0.receivedAt) }
         if let sinceDetailed, sinceDetailed < emptyAfterDetailedWindow {
-            if abs(sinceDetailed) > duplicateWindow {
-                write(payment, to: lastReceivedFile)
-                notifyChanged()
+            if abs(sinceDetailed) <= duplicateWindow {
+                return .ignoredDuplicate
             }
-            return .ignoredEmpty
+            var parked = payment
+            parked.skippedAt = payment.receivedAt
+            try append(parked)
+            try? write(payment, to: lastReceivedFile)
+            return .parkedEmpty
         }
-        write(payment, to: lastReceivedFile)
-        append(payment)
+        try append(payment)
+        try? write(payment, to: lastReceivedFile)
         return .queued(replaced: [])
     }
 
     /// Adds a payment to the queue as a file of its own, touching no other.
-    private static func append(_ payment: PaymentPrefill) {
-        guard let directory else { return }
-        write(payment, at: fileURL(for: payment.id, in: directory))
+    private static func append(_ payment: PaymentPrefill) throws {
+        guard let directory else { throw InboxError.noFolder }
+        try write(payment, at: fileURL(for: payment.id, in: directory))
         notifyChanged()
+    }
+
+    enum InboxError: Error {
+        case noFolder
     }
 
     /// Changes the queue and returns what it holds afterwards — the one way
@@ -190,7 +215,11 @@ enum PaymentInbox {
         let keptIDs = Set(after.map(\.id))
         var changed = false
         for payment in after where beforeByID[payment.id] != payment {
-            write(payment, at: fileURL(for: payment.id, in: directory))
+            do {
+                try write(payment, at: fileURL(for: payment.id, in: directory))
+            } catch {
+                log(.failure("update: \(error.localizedDescription)"))
+            }
             changed = true
         }
         for payment in before where !keptIDs.contains(payment.id) {
@@ -205,7 +234,7 @@ enum PaymentInbox {
     /// tests, which run inside the dev app and share its folder.
     static func forgetDeliveries() {
         guard let directory else { return }
-        for name in [lastReceivedFile, lastDetailedFile] {
+        for name in [lastReceivedFile, lastDetailedFile, deliveryLogFile] {
             try? FileManager.default.removeItem(at: directory.appending(path: name))
         }
     }
@@ -216,15 +245,15 @@ enum PaymentInbox {
         directory.appending(path: "\(id.uuidString).json")
     }
 
-    private static func write(_ payment: PaymentPrefill, to name: String) {
-        guard let directory else { return }
-        write(payment, at: directory.appending(path: name))
+    private static func write(_ payment: PaymentPrefill, to name: String) throws {
+        guard let directory else { throw InboxError.noFolder }
+        try write(payment, at: directory.appending(path: name))
     }
 
-    /// Atomic, so the other process never reads half a file.
-    private static func write(_ payment: PaymentPrefill, at url: URL) {
-        guard let data = try? JSONEncoder().encode(payment) else { return }
-        try? data.write(to: url, options: .atomic)
+    /// Atomic, so the other process never reads half a file. Throws, so a
+    /// payment that didn't reach the disk is never reported as saved.
+    private static func write(_ payment: PaymentPrefill, at url: URL) throws {
+        try JSONEncoder().encode(payment).write(to: url, options: .atomic)
     }
 
     private static func read<T: Decodable>(_ type: T.Type, at url: URL) -> T? {
@@ -252,18 +281,132 @@ enum PaymentInbox {
                let stranded = try? JSONDecoder().decode([PaymentPrefill].self, from: data) {
                 let known = Set(load().map(\.id))
                 for payment in stranded where !known.contains(payment.id) {
-                    write(payment, at: fileURL(for: payment.id, in: directory))
+                    try? write(payment, at: fileURL(for: payment.id, in: directory))
                 }
                 defaults.removeObject(forKey: legacyQueueKey)
             }
             if let data = defaults.data(forKey: legacyLastReceivedKey) {
                 if lastReceived() == nil,
                    let last = try? JSONDecoder().decode(PaymentPrefill.self, from: data) {
-                    write(last, to: lastReceivedFile)
-                    if last.receivedAnything, lastDetailed() == nil { write(last, to: lastDetailedFile) }
+                    try? write(last, to: lastReceivedFile)
+                    if last.hasPaymentDetails, lastDetailed() == nil { try? write(last, to: lastDetailedFile) }
                 }
                 defaults.removeObject(forKey: legacyLastReceivedKey)
             }
         }
+    }
+}
+
+// MARK: - Delivery log
+
+/// A short on-disk history of what happened to each payment: which process
+/// ran the action, which details arrived (as yes/no, never the values), and
+/// what was decided, then what the app did with it. Payments that went
+/// missing couldn't be traced, because nothing recorded the runs that
+/// dropped them. The setup check card shows it ("יומן קבלה") and can share
+/// it, and each line also goes to the system log (`os.Logger`, subsystem
+/// `com.oshrat.payments`), so Console on a Mac shows it live.
+///
+/// Both processes append to it. Lines are small single writes to a file
+/// opened for appending, so they don't interleave; a trim racing an append
+/// can at worst lose a line, which a diagnostic log can afford.
+extension PaymentInbox {
+    fileprivate static let deliveryLogFile = "deliveries.jsonl"
+    private static let logLimit = 200
+    private static let logTrimTo = 100
+
+    /// One line of the log.
+    struct LogEntry: Codable, Identifiable, Equatable {
+        var id = UUID()
+        var date: Date
+        /// "app" or "extension": where the action ran.
+        var process: String
+        /// What happened, in a few words ("queued", "parked-empty", "claimed").
+        var event: String
+        /// Which details arrived, for deliveries.
+        var amount: Bool?
+        var merchant: Bool?
+        var card: Bool?
+        /// The payment, to follow it from arrival to logging.
+        var paymentID: UUID?
+        var note: String?
+    }
+
+    enum LogEvent {
+        case delivered(PaymentPrefill, Delivery)
+        case notification(PaymentPrefill, String)
+        case app(String, PaymentPrefill)
+        case failure(String)
+    }
+
+    static func log(_ event: LogEvent) {
+        let process = (Bundle.main.bundleIdentifier ?? "").hasSuffix(".intents") ? "extension" : "app"
+        var entry = LogEntry(date: .now, process: process, event: "")
+        switch event {
+        case let .delivered(payment, delivery):
+            entry.amount = payment.arrived(.amount)
+            entry.merchant = payment.arrived(.merchant)
+            entry.card = payment.arrived(.card)
+            entry.paymentID = payment.id
+            switch delivery {
+            case .queued(let replaced):
+                entry.event = "queued"
+                if !replaced.isEmpty { entry.note = "replaced \(replaced.count) empty" }
+            case .parkedEmpty: entry.event = "parked-empty"
+            case .ignoredDuplicate: entry.event = "ignored-duplicate"
+            }
+        case let .notification(payment, result):
+            entry.event = "notification-\(result)"
+            entry.paymentID = payment.id
+        case let .app(what, payment):
+            entry.event = what
+            entry.paymentID = payment.id
+        case let .failure(message):
+            entry.event = "error"
+            entry.note = message
+        }
+        logger.info("\(entry.process, privacy: .public) \(entry.event, privacy: .public) \(entry.paymentID?.uuidString ?? "-", privacy: .public) \(entry.note ?? "", privacy: .public)")
+        appendLine(entry)
+    }
+
+    /// The log, newest first.
+    static func deliveryLog() -> [LogEntry] {
+        guard let url = directory?.appending(path: deliveryLogFile),
+              let text = try? String(contentsOf: url, encoding: .utf8)
+        else { return [] }
+        let decoder = JSONDecoder()
+        return text.split(separator: "\n")
+            .compactMap { try? decoder.decode(LogEntry.self, from: Data($0.utf8)) }
+            .reversed()
+    }
+
+    /// The raw log file, for the share button.
+    static var deliveryLogURL: URL? {
+        directory?.appending(path: deliveryLogFile)
+    }
+
+    private static let logger = Logger(subsystem: "com.oshrat.payments", category: "inbox")
+
+    private static func appendLine(_ entry: LogEntry) {
+        guard let url = directory?.appending(path: deliveryLogFile),
+              var line = try? JSONEncoder().encode(entry)
+        else { return }
+        line.append(0x0A)
+        if let handle = try? FileHandle(forWritingTo: url) {
+            defer { try? handle.close() }
+            _ = try? handle.seekToEnd()
+            try? handle.write(contentsOf: line)
+        } else {
+            try? line.write(to: url, options: .atomic)
+        }
+        trimLogIfNeeded(at: url)
+    }
+
+    private static func trimLogIfNeeded(at url: URL) {
+        guard let text = try? String(contentsOf: url, encoding: .utf8) else { return }
+        let lines = text.split(separator: "\n")
+        guard lines.count > logLimit else { return }
+        let kept = lines.suffix(logTrimTo).joined(separator: "\n") + "\n"
+        try? kept.write(to: url, atomically: true, encoding: .utf8)
     }
 }

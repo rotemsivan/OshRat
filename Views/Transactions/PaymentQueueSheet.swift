@@ -11,6 +11,10 @@ import SwiftUI
 /// where you are, and the sheet closes only after the last one — when the XP
 /// for the whole batch shows once, together.
 ///
+/// The payment on screen is *claimed* in the router, not removed: its file
+/// stays on disk until it's saved or cancelled (`finish`), so a sheet closed
+/// by iOS along with the app loses nothing.
+///
 /// "ביטול" discards the payment on screen and moves on; "דילוג" keeps it for
 /// later — parked in the router, counted in the transactions list, deleted
 /// if it's still there after `PaymentPrefill.freshness`. Swiping the sheet
@@ -41,7 +45,7 @@ struct PaymentQueueSheet: View {
                 queueStep: PaymentQueueStep(
                     position: handled + 1,
                     total: handled + 1 + router.waitingCount,
-                    onFinish: advance,
+                    onFinish: finishCurrent,
                     onSkip: skip,
                     onLoggedOthers: recordLogged
                 )
@@ -51,6 +55,8 @@ struct PaymentQueueSheet: View {
             .id(current.id)
             .transition(stepTransition)
         }
+        // Its notification has done its job once the sheet is really up.
+        .onAppear { PaymentNotifier.clear(current) }
         .onDisappear(perform: putBackIfUnfinished)
     }
 
@@ -62,8 +68,14 @@ struct PaymentQueueSheet: View {
             : .asymmetric(insertion: .move(edge: .trailing), removal: .move(edge: .leading))
     }
 
-    private func advance() {
-        guard let next = router.take() else {
+    /// Saved or cancelled: this payment is done, on to the next.
+    private func finishCurrent() {
+        router.finish(current)
+        showNext()
+    }
+
+    private func showNext() {
+        guard let next = router.claim() else {
             isFinished = true
             dismiss()
             return
@@ -78,18 +90,18 @@ struct PaymentQueueSheet: View {
 
     private func skip() {
         router.skip(current)
-        advance()
+        showNext()
     }
 
     private func recordLogged(_ count: Int) {
         handled += count
     }
 
-    /// A swipe-down leaves the payment on screen for later instead of losing
-    /// it — it was taken from the line when it came up.
+    /// A swipe-down leaves the payment on screen for later: back in line,
+    /// unclaimed.
     private func putBackIfUnfinished() {
         guard !isFinished else { return }
-        router.putBack([current])
+        router.release(current)
     }
 }
 

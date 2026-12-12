@@ -44,7 +44,7 @@ enum PaymentNotification {
         // the payment — the most common setup slip. Say so here, where it's
         // noticed, rather than leave an empty sheet to puzzle over; the sheet
         // then shows exactly what the shortcut sent.
-        content.body = payment.receivedAnything
+        content.body = payment.hasPaymentDetails
             ? String(localized: "הקישו כדי לרשום את התנועה בעכבר עו״ש")
             : String(localized: "לא הגיעו פרטים מהקיצור — הקישו כדי לבדוק את ההגדרה")
         content.sound = .default

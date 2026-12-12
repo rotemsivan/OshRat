@@ -136,6 +136,11 @@ struct HomeView: View {
     /// The App Store rating prompt, asked for after a level-up (see
     /// `askForReviewIfDue`).
     @Environment(\.requestReview) private var requestReview
+    /// Card payments come up only while the app is really in front
+    /// (`PaymentGate`). The action can run inside the app while it sits in
+    /// the background, and a payment picked for a sheet there could be lost
+    /// with the app.
+    @Environment(\.scenePhase) private var scenePhase
     /// The level badge's measured height, so the greeting can keep its text
     /// clear of it at the accessibility sizes (see `badgeClearance`).
     @State private var levelBadgeHeight: CGFloat = 0
@@ -323,6 +328,12 @@ struct HomeView: View {
         // closing changes nothing this view observes. Taken from the router
         // only then, so a payment is never lost to a dropped presentation.
         //
+        // Only while the app is active: a payment that arrives while it
+        // sits in the background waits on disk, with its notification, until
+        // the user comes back. It's claimed, not removed, when it comes up
+        // (`IncomingPaymentRouter.claim`), and the sheet clears its
+        // notification once it's really showing.
+        //
         // Showing the line snoozes it (`arePaymentsSnoozed`) until a new
         // payment arrives, the user asks for the skipped ones from the
         // transactions list, or the app comes back to the front. The sheet walks
@@ -330,8 +341,12 @@ struct HomeView: View {
         // away ("later") — the gate, freed by that very dismissal, would
         // otherwise bring the put-back payment straight up again. Set before
         // presenting, so it can't lose a race with the dismissal.
-        .task(id: PaymentGate(pendingID: paymentRouter.pending?.id, isBlocked: isBlockingPayment || arePaymentsSnoozed)) {
-            guard !isBlockingPayment, !arePaymentsSnoozed, paymentRouter.pending != nil else { return }
+        .task(id: PaymentGate(
+            pendingID: paymentRouter.pending?.id,
+            isBlocked: isBlockingPayment || arePaymentsSnoozed || scenePhase != .active
+        )) {
+            guard scenePhase == .active, !isBlockingPayment, !arePaymentsSnoozed,
+                  paymentRouter.pending != nil else { return }
             // The blank new-transaction sheet is the one presentation a
             // payment replaces, so it isn't waited out.
             if !isAddingTransaction {
@@ -340,9 +355,8 @@ struct HomeView: View {
                     if Task.isCancelled { return }
                 }
             }
-            guard !isBlockingPayment, let payment = paymentRouter.take() else { return }
-            // It's on screen now; its notification has done its job.
-            PaymentNotifier.clear(payment)
+            guard scenePhase == .active, !isBlockingPayment,
+                  let payment = paymentRouter.claim() else { return }
             arePaymentsSnoozed = true
             guard isAddingTransaction else {
                 paymentRequest = payment
@@ -364,6 +378,9 @@ struct HomeView: View {
         }
         .onChange(of: paymentRouter.presentationRequests) { arePaymentsSnoozed = false }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            // A claim with no sheet up is a presentation that never appeared:
+            // back in line with it.
+            if paymentRequest == nil { paymentRouter.releaseAll() }
             arePaymentsSnoozed = false
             reminderClock = .now
             activationCount += 1

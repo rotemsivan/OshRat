@@ -254,7 +254,7 @@ struct PaymentPrefillTests {
     /// its own mirror of it. The app's next change re-reads the disk, so the
     /// payment it never saw survives — and the next reload counts it as an
     /// arrival, which ends a snooze.
-    @Test func aPaymentSavedByTheOtherProcessSurvivesTheAppsNextChange() {
+    @Test func aPaymentSavedByTheOtherProcessSurvivesTheAppsNextChange() throws {
         let router = IncomingPaymentRouter.shared
         defer { router.removeExpired(now: .distantFuture) }
         let now = Date(timeIntervalSince1970: 1_800_000_000)
@@ -262,7 +262,7 @@ struct PaymentPrefillTests {
 
         router.receive(PaymentPrefill(amount: 10, merchant: "Seen", receivedAt: now))
         // Written as the extension writes, behind the router's back.
-        PaymentInbox.deliver(PaymentPrefill(amount: 20, merchant: "Unseen", receivedAt: now.addingTimeInterval(1)))
+        try PaymentInbox.deliver(PaymentPrefill(amount: 20, merchant: "Unseen", receivedAt: now.addingTimeInterval(1)))
 
         let requests = router.presentationRequests
         #expect(router.take(now: now)?.merchant == "Seen")
@@ -285,7 +285,7 @@ struct PaymentPrefillTests {
         while router.take(now: now) != nil {}
 
         let alreadyShared = PaymentPrefill(amount: 20, merchant: "Shared", receivedAt: now)
-        PaymentInbox.deliver(alreadyShared)
+        try PaymentInbox.deliver(alreadyShared)
         let stranded = [
             PaymentPrefill(amount: 10, merchant: "Old", receivedAt: now.addingTimeInterval(-60)),
             alreadyShared,  // both places: kept once
@@ -311,28 +311,66 @@ struct PaymentPrefillTests {
         router.receive(PaymentPrefill(amount: 10, merchant: "A", receivedAt: now))
         PaymentInbox.update { queue in
             // The other process delivers while this change is underway.
-            PaymentInbox.deliver(PaymentPrefill(amount: 20, merchant: "B", receivedAt: now.addingTimeInterval(1)))
+            _ = try? PaymentInbox.deliver(PaymentPrefill(amount: 20, merchant: "B", receivedAt: now.addingTimeInterval(1)))
             queue.removeAll { $0.merchant == "A" }
         }
         #expect(PaymentInbox.load().map(\.merchant) == ["B"])
         router.reload()
     }
 
-    /// Once a payment with details has arrived, the setup works: an empty
-    /// delivery is the same tap running twice (or a tap with no payment) and
-    /// isn't queued. A duplicate right after doesn't even replace the last
-    /// delivery; a lone empty one later does, so a broken setup still shows.
-    @Test func anEmptyDeliveryAfterAWorkingOneIsNotQueued() {
+    /// Once a payment with details has arrived, the setup works. An empty
+    /// delivery right after it is the same tap running twice and is dropped;
+    /// a lone empty one later is parked, not dropped (Wallet sometimes sends a
+    /// real payment with no details), and replaces the last delivery, so a
+    /// broken setup still shows.
+    @Test func anEmptyDeliveryAfterAWorkingOneIsParked() throws {
         let router = IncomingPaymentRouter.shared
         defer { router.removeExpired(now: .distantFuture) }
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         while router.take(now: now) != nil {}
+        router.removeExpired(now: .distantFuture)
 
-        #expect(PaymentInbox.deliver(PaymentPrefill(amount: 30, merchant: "Cafe", receivedAt: now)) == .queued(replaced: []))
-        #expect(PaymentInbox.deliver(PaymentPrefill(amount: nil, merchant: nil, receivedAt: now.addingTimeInterval(5))) == .ignoredEmpty)
+        #expect(try PaymentInbox.deliver(PaymentPrefill(amount: 30, merchant: "Cafe", receivedAt: now)) == .queued(replaced: []))
+        #expect(try PaymentInbox.deliver(PaymentPrefill(amount: nil, merchant: nil, receivedAt: now.addingTimeInterval(5))) == .ignoredDuplicate)
         #expect(PaymentInbox.lastReceived()?.merchant == "Cafe")
-        #expect(PaymentInbox.deliver(PaymentPrefill(amount: nil, merchant: nil, receivedAt: now.addingTimeInterval(3_600))) == .ignoredEmpty)
+        #expect(try PaymentInbox.deliver(PaymentPrefill(amount: nil, merchant: nil, receivedAt: now.addingTimeInterval(3_600))) == .parkedEmpty)
         #expect(PaymentInbox.lastReceived()?.receivedAnything == false)
+
+        let stored = PaymentInbox.load()
+        #expect(stored.count == 2)
+        #expect(stored.last?.isSkipped == true)
+        router.reload()
+        // Parked: counted in the list, but it doesn't come up by itself.
+        #expect(router.pending?.merchant == "Cafe")
+        #expect(router.totalWaitingCount == 2)
+    }
+
+    /// A parked empty payment is gone after a day; a real one waits a week.
+    @Test func aParkedEmptyPaymentExpiresAfterADay() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let parked = PaymentPrefill(amount: nil, merchant: nil, cardName: "Visa", receivedAt: now, skippedAt: now)
+        #expect(parked.isFresh(at: now.addingTimeInterval(23 * 3_600)))
+        #expect(!parked.isFresh(at: now.addingTimeInterval(25 * 3_600)))
+        let skippedReal = PaymentPrefill(amount: 12, merchant: "Shop", receivedAt: now, skippedAt: now)
+        #expect(skippedReal.isFresh(at: now.addingTimeInterval(3 * 24 * 3_600)))
+    }
+
+    /// The card name comes from the automation's trigger, so a repeat run
+    /// with nothing else still has it. That isn't a payment: it was how an
+    /// empty sheet got through.
+    @Test func aCardNameAloneIsNotAPayment() throws {
+        let router = IncomingPaymentRouter.shared
+        defer { router.removeExpired(now: .distantFuture) }
+        let now = Date(timeIntervalSince1970: 1_850_000_000)
+        while router.take(now: now) != nil {}
+        router.removeExpired(now: .distantFuture)
+
+        let cardOnly = PaymentPrefill(amount: nil, merchant: nil, cardName: "Visa 1234", receivedAt: now)
+        #expect(!cardOnly.hasPaymentDetails)
+        #expect(cardOnly.receivedAnything)
+        #expect(try PaymentInbox.deliver(PaymentPrefill(amount: 30, merchant: "Cafe", cardName: "Visa 1234", receivedAt: now)) == .queued(replaced: []))
+        #expect(try PaymentInbox.deliver(cardOnly) == .ignoredDuplicate)
+        #expect(PaymentInbox.lastDetailed()?.merchant == "Cafe")
         #expect(PaymentInbox.load().map(\.merchant) == ["Cafe"])
         router.reload()
     }
@@ -340,18 +378,64 @@ struct PaymentPrefillTests {
     /// Before the setup has ever worked an empty payment is queued (its
     /// notification says to check the setup), but if the same tap's detailed
     /// run follows, it replaces the empty one.
-    @Test func aDetailedRunReplacesTheEmptyOneJustBeforeIt() {
+    @Test func aDetailedRunReplacesTheEmptyOneJustBeforeIt() throws {
         let router = IncomingPaymentRouter.shared
         defer { router.removeExpired(now: .distantFuture) }
         let now = Date(timeIntervalSince1970: 1_900_000_000)
         while router.take(now: now) != nil {}
+        router.removeExpired(now: .distantFuture)
         PaymentInbox.forgetDeliveries()
 
-        let empty = PaymentPrefill(amount: nil, merchant: nil, receivedAt: now)
-        #expect(PaymentInbox.deliver(empty) == .queued(replaced: []))
-        #expect(PaymentInbox.deliver(PaymentPrefill(amount: 12, merchant: "Shop", receivedAt: now.addingTimeInterval(2))) == .queued(replaced: [empty.id]))
+        let empty = PaymentPrefill(amount: nil, merchant: nil, cardName: "Visa", receivedAt: now)
+        #expect(try PaymentInbox.deliver(empty) == .queued(replaced: []))
+        #expect(try PaymentInbox.deliver(PaymentPrefill(amount: 12, merchant: "Shop", receivedAt: now.addingTimeInterval(2))) == .queued(replaced: [empty.id]))
         #expect(PaymentInbox.load().map(\.merchant) == ["Shop"])
         router.reload()
+    }
+
+    /// A payment on screen keeps its file: if the app is closed with the
+    /// sheet up, it's still there. Saving or cancelling deletes it; a
+    /// swipe-down puts it back in line.
+    @Test func aClaimedPaymentStaysOnDiskUntilFinished() {
+        let router = IncomingPaymentRouter.shared
+        defer { router.removeExpired(now: .distantFuture) }
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        while router.take(now: now) != nil {}
+        router.removeExpired(now: .distantFuture)
+
+        router.receive(PaymentPrefill(amount: 10, merchant: "A", receivedAt: now))
+        router.receive(PaymentPrefill(amount: 20, merchant: "B", receivedAt: now.addingTimeInterval(1)))
+
+        let first = router.claim(now: now)
+        #expect(first?.merchant == "A")
+        #expect(PaymentInbox.load().map(\.merchant) == ["A", "B"])
+        #expect(router.pending?.merchant == "B")
+        #expect(router.waitingCount == 1)
+
+        router.release(first!)
+        #expect(router.pending?.merchant == "A")
+
+        let again = router.claim(now: now)!
+        router.finish(again)
+        #expect(PaymentInbox.load().map(\.merchant) == ["B"])
+    }
+
+    /// Skipping the payment on screen parks it in place, not as a copy.
+    @Test func skippingAClaimedPaymentParksIt() {
+        let router = IncomingPaymentRouter.shared
+        defer { router.removeExpired(now: .distantFuture) }
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        while router.take(now: now) != nil {}
+        router.removeExpired(now: .distantFuture)
+
+        router.receive(PaymentPrefill(amount: 10, merchant: "A", receivedAt: now))
+        let claimed = router.claim(now: now)!
+        router.skip(claimed, now: now)
+        let stored = PaymentInbox.load()
+        #expect(stored.count == 1)
+        #expect(stored.first?.isSkipped == true)
+        #expect(stored.first?.isClaimed == false)
+        #expect(router.pending == nil)
     }
 
     /// Taking a payment and putting it back isn't news: it mustn't end the
@@ -399,6 +483,7 @@ struct PaymentPrefillTests {
 
     /// Nothing at all arriving is how a disconnected automation shows up.
     @Test func anEmptyPaymentReportsThatNothingArrived() {
+        #expect(!PaymentPrefill(amount: nil, merchant: nil, cardName: "Visa").hasPaymentDetails)
         #expect(!PaymentPrefill(amount: nil, merchant: " ", cardName: "").receivedAnything)
         #expect(PaymentPrefill(amount: nil, merchant: "Cafe", cardName: nil).receivedAnything)
     }

@@ -104,12 +104,24 @@ struct LogPaymentIntent: AppIntent {
         )
         // Without the shared container the app would never see a payment
         // saved here (the extension's own defaults are private to it).
-        guard PaymentInbox.isShared else { throw LogPaymentError.notSaved }
-        switch PaymentInbox.deliver(payment) {
-        case .ignoredEmpty:
-            // Nothing to log and nothing to tell: the setup is known to work,
-            // so this is the same tap running twice, or one with no payment
-            // behind it (see `PaymentInbox.deliver`).
+        guard PaymentInbox.isShared else {
+            PaymentInbox.log(.failure("no shared container"))
+            throw LogPaymentError.notSaved
+        }
+        let delivery: PaymentInbox.Delivery
+        do {
+            delivery = try PaymentInbox.deliver(payment)
+        } catch {
+            // Never post a notification for a payment that isn't on disk:
+            // tapping it would lead nowhere.
+            PaymentInbox.log(.failure("deliver: \(error.localizedDescription)"))
+            throw LogPaymentError.notSaved
+        }
+        switch delivery {
+        case .ignoredDuplicate, .parkedEmpty:
+            // Nothing to announce. A repeat run of a tap that already arrived
+            // is dropped; an empty one waits quietly in the transactions list
+            // (see `PaymentInbox.deliver`).
             return .result()
         case .queued(let replaced):
             if !replaced.isEmpty {
@@ -120,7 +132,9 @@ struct LogPaymentIntent: AppIntent {
         // The payment is saved either way. If its notification can't be
         // shown, fail loudly: Shortcuts shows a thrown error's message as a
         // banner, which beats a payment waiting where nobody knows to look.
-        switch await PaymentNotification.post(payment) {
+        let result = await PaymentNotification.post(payment)
+        PaymentInbox.log(.notification(payment, "\(result)"))
+        switch result {
         case .posted:     return .result()
         case .notAllowed: throw LogPaymentError.notificationsOff
         case .failed:     throw LogPaymentError.notificationFailed

@@ -11,9 +11,13 @@ import Observation
 /// `HomeView` picks the payment up as soon as it's on screen and walks the
 /// line in `PaymentQueueSheet`.
 ///
-/// Two kinds of waiting payment share the queue:
+/// Three kinds of waiting payment share the queue:
 /// - **up next** — not yet seen; these come up by themselves (`pending`,
-///   `take`, `takeAll`);
+///   `claim`, `takeAll`);
+/// - **on screen** — claimed by `PaymentQueueSheet` (`claim`). Its file stays
+///   on disk until it's saved or cancelled (`finish`), or goes back in line
+///   (`release`). Nothing is deleted just for being shown, so iOS closing
+///   the app with a payment up can't lose it;
 /// - **skipped** ("דילוג") — parked until the user asks for them again from
 ///   the transactions list (`requestReview`), which puts them back in line.
 ///
@@ -52,17 +56,25 @@ final class IncomingPaymentRouter {
 
     /// The payment `HomeView` will show next, if any: the oldest one not
     /// skipped.
-    var pending: PaymentPrefill? { queue.first { !$0.isSkipped } }
+    var pending: PaymentPrefill? { queue.first { $0.isUpNext } }
 
     /// How many payments are up next behind the one on screen.
-    var waitingCount: Int { queue.count(where: { !$0.isSkipped }) }
+    var waitingCount: Int { queue.count(where: { $0.isUpNext }) }
 
     /// Every payment still waiting to be logged, skipped ones included — the
-    /// transactions list's "N תשלומים ממתינים".
-    var totalWaitingCount: Int { queue.count }
+    /// transactions list's "N תשלומים ממתינים". The one on screen isn't
+    /// waiting.
+    var totalWaitingCount: Int { queue.count(where: { !$0.isClaimed }) }
 
     private init() {
         PaymentInbox.migrateFromAppDefaultsIfNeeded()
+        // A new launch has nothing on screen: a claim left on disk is a sheet
+        // that was up when the app was closed, so that payment is up next again.
+        PaymentInbox.update { queue in
+            for index in queue.indices where queue[index].isClaimed {
+                queue[index].presentedAt = nil
+            }
+        }
         queue = PaymentInbox.load().filter { $0.isFresh() }
         seenIDs = Set(queue.map(\.id))
         lastReceived = PaymentInbox.lastReceived()
@@ -74,17 +86,63 @@ final class IncomingPaymentRouter {
     /// running in the extension, where this object doesn't exist; the
     /// Darwin notification brings that payment here.)
     func receive(_ payment: PaymentPrefill) {
-        PaymentInbox.deliver(payment)
+        do {
+            try PaymentInbox.deliver(payment)
+        } catch {
+            PaymentInbox.log(.failure("receive: \(error.localizedDescription)"))
+        }
         reload()
     }
 
+    /// Marks the oldest payment that's up next as on screen and hands it
+    /// over. Its file stays until `finish` or `release`. Expired payments
+    /// are dropped on the way.
+    func claim(now: Date = .now) -> PaymentPrefill? {
+        removeExpired(now: now)
+        var claimed: PaymentPrefill?
+        apply { queue in
+            guard let index = queue.firstIndex(where: { $0.isUpNext }) else { return }
+            queue[index].presentedAt = now
+            claimed = queue[index]
+        }
+        if let claimed { PaymentInbox.log(.app("claimed", claimed)) }
+        return claimed
+    }
+
+    /// Saved or cancelled: the payment is done, and its file goes.
+    func finish(_ payment: PaymentPrefill) {
+        apply { $0.removeAll { $0.id == payment.id } }
+        PaymentInbox.log(.app("finished", payment))
+    }
+
+    /// Back in line, unseen: the sheet was swiped away, or never appeared.
+    func release(_ payment: PaymentPrefill) {
+        apply { queue in
+            if let index = queue.firstIndex(where: { $0.id == payment.id }) {
+                queue[index].presentedAt = nil
+            }
+        }
+        PaymentInbox.log(.app("released", payment))
+    }
+
+    /// Every claim back in line. For when nothing is on screen but a claim is
+    /// left: a presentation iOS dropped.
+    func releaseAll() {
+        apply { queue in
+            for index in queue.indices where queue[index].isClaimed {
+                queue[index].presentedAt = nil
+            }
+        }
+    }
+
     /// Hands over the oldest payment that's up next and removes it, dropping
-    /// any expired ones on the way.
+    /// any expired ones on the way. Only the tests use it now, to empty the
+    /// queue; the screen claims payments instead (`claim`).
     func take(now: Date = .now) -> PaymentPrefill? {
         removeExpired(now: now)
         var taken: PaymentPrefill?
         apply { queue in
-            guard let index = queue.firstIndex(where: { !$0.isSkipped }) else { return }
+            guard let index = queue.firstIndex(where: { $0.isUpNext }) else { return }
             taken = queue.remove(at: index)
         }
         return taken
@@ -97,8 +155,8 @@ final class IncomingPaymentRouter {
         removeExpired(now: now)
         var upNext: [PaymentPrefill] = []
         apply { queue in
-            upNext = queue.filter { !$0.isSkipped }
-            queue.removeAll { !$0.isSkipped }
+            upNext = queue.filter { $0.isUpNext }
+            queue.removeAll { $0.isUpNext }
         }
         return upNext
     }
@@ -115,7 +173,13 @@ final class IncomingPaymentRouter {
     func skip(_ payment: PaymentPrefill, now: Date = .now) {
         var parked = payment
         parked.skippedAt = now
-        apply { $0.append(parked) }
+        parked.presentedAt = nil
+        apply { queue in
+            // It may still be on disk (claimed) or already gone (taken).
+            queue.removeAll { $0.id == payment.id }
+            queue.append(parked)
+        }
+        PaymentInbox.log(.app("skipped", payment))
     }
 
     /// The transactions list's "N ממתינים" row: every skipped payment back in
@@ -137,6 +201,7 @@ final class IncomingPaymentRouter {
             expired = queue.filter { !$0.isFresh(at: now) }
             if !expired.isEmpty { queue.removeAll { !$0.isFresh(at: now) } }
         }
+        expired.forEach { PaymentInbox.log(.app("expired", $0)) }
         return expired
     }
 
@@ -183,4 +248,9 @@ final class IncomingPaymentRouter {
             .deliverImmediately
         )
     }
+}
+
+private extension PaymentPrefill {
+    /// Comes up by itself: neither parked nor already on screen.
+    var isUpNext: Bool { !isSkipped && !isClaimed }
 }
