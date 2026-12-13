@@ -23,6 +23,11 @@ struct DemoBlueprint {
     /// Discretionary spending, generated at a different count and size every
     /// month so month-over-month comparisons and "records" have real variance.
     var randomSpends: [DemoRandomSpendSpec] = []
+    /// Things bought at about the same time on the same days — the morning
+    /// coffee — so the new-transaction sheet's "בדרך כלל בשעה הזו" chips
+    /// (`EntrySuggester.likelyNow`) have something to find. Random spends land
+    /// at random hours and never form one.
+    var habits: [DemoHabitSpec] = []
     /// Money moved between the user's own accounts, every month.
     var transfers: [DemoTransferSpec] = []
     var goals: [DemoGoalSpec] = []
@@ -110,6 +115,24 @@ struct DemoRandomSpendSpec {
     var plannedMonthlyAmount: Decimal
 }
 
+/// A daily habit: on each of `weekdays` (Gregorian, 1 = Sunday), with
+/// probability `chance`, one row at `hour`:`minute` give or take
+/// `spreadMinutes`. Never today, so the habit is still waiting to be logged
+/// when the sheet opens. Planned as a monthly budget line of its own, so the
+/// extra spending doesn't push a scenario over its budget.
+struct DemoHabitSpec {
+    var title: String
+    var categoryName: String
+    var accountKey: String
+    var amountRange: ClosedRange<Int>
+    var hour: Int
+    var minute: Int = 0
+    var spreadMinutes: Int = 30
+    var weekdays: Set<Int>
+    var chance: Double
+    var plannedMonthlyAmount: Decimal
+}
+
 /// A monthly transfer between the user's own accounts.
 struct DemoTransferSpec {
     var fromKey: String
@@ -143,6 +166,34 @@ enum DemoScenarioLibrary {
         case .saver:             return saver
         case .freelancer:        return freelancer
         }
+    }
+
+    // MARK: Everyday habits
+
+    /// The same handful of habits in every scenario, spread across the day so
+    /// the "likely now" chips show at most hours a demo gets opened at.
+    private static func everydayHabits(currentKey: String = "current", walletKey: String = "wallet") -> [DemoHabitSpec] {
+        let workingDays: Set<Int> = [1, 2, 3, 4, 5]
+        return [
+            DemoHabitSpec(title: "קפה בבוקר", categoryName: "מסעדות ובתי קפה", accountKey: walletKey,
+                          amountRange: 14...19, hour: 8, minute: 15, weekdays: workingDays, chance: 0.8,
+                          plannedMonthlyAmount: 300),
+            DemoHabitSpec(title: "ארוחת צהריים בעבודה", categoryName: "מסעדות ובתי קפה", accountKey: walletKey,
+                          amountRange: 45...70, hour: 12, minute: 45, weekdays: workingDays, chance: 0.5,
+                          plannedMonthlyAmount: 600),
+            DemoHabitSpec(title: "קפה של אחה״צ", categoryName: "מסעדות ובתי קפה", accountKey: walletKey,
+                          amountRange: 12...18, hour: 16, weekdays: workingDays, chance: 0.5,
+                          plannedMonthlyAmount: 180),
+            DemoHabitSpec(title: "מכולת בדרך הביתה", categoryName: "כלכלת בית", accountKey: currentKey,
+                          amountRange: 30...90, hour: 18, minute: 30, spreadMinutes: 40, weekdays: workingDays, chance: 0.4,
+                          plannedMonthlyAmount: 550),
+            DemoHabitSpec(title: "מאפייה", categoryName: "כלכלת בית", accountKey: walletKey,
+                          amountRange: 25...60, hour: 9, minute: 30, weekdays: [6], chance: 0.85,
+                          plannedMonthlyAmount: 160),
+            DemoHabitSpec(title: "משלוח לערב", categoryName: "מסעדות ובתי קפה", accountKey: walletKey,
+                          amountRange: 80...140, hour: 20, minute: 30, spreadMinutes: 40, weekdays: [5, 7], chance: 0.7,
+                          plannedMonthlyAmount: 600),
+        ]
     }
 
     // MARK: בתחילת הדרך
@@ -207,6 +258,7 @@ enum DemoScenarioLibrary {
                     plannedMonthlyAmount: 300
                 )
             ],
+            habits: everydayHabits(),
             transfers: [
                 DemoTransferSpec(fromKey: "current", toKey: "savings", day: 12, amount: 2_200, title: "הפקדה לחיסכון", months: 240)
             ],
@@ -312,6 +364,7 @@ enum DemoScenarioLibrary {
                     plannedMonthlyAmount: 800
                 )
             ],
+            habits: everydayHabits(),
             transfers: [
                 // Every one of these opens its own sub-deposit inside the
                 // children's plan, each with its own 24-month term.
@@ -435,6 +488,7 @@ enum DemoScenarioLibrary {
                     plannedMonthlyAmount: 250
                 )
             ],
+            habits: everydayHabits(),
             transfers: [
                 DemoTransferSpec(fromKey: "current", toKey: "plan", day: 13, amount: 6_000, title: "הפקדה חודשית לתוכנית", months: 30)
             ],
@@ -526,6 +580,7 @@ enum DemoScenarioLibrary {
                     plannedMonthlyAmount: 450
                 )
             ],
+            habits: everydayHabits(currentKey: "personal"),
             transfers: [
                 DemoTransferSpec(fromKey: "business", toKey: "personal", day: 5, amount: 7_000, title: "משיכת בעלים", months: 240)
             ],

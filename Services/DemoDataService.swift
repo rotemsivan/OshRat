@@ -214,6 +214,20 @@ enum DemoDataService {
             context.insert(item)
         }
 
+        // Each habit plans its own monthly line, so the extra spending stays
+        // inside the budget instead of tipping every scenario over it.
+        for habit in plan.habits {
+            let item = BudgetItem(
+                name: habit.title,
+                plannedAmount: habit.plannedMonthlyAmount,
+                kind: .expense,
+                recurrenceUnit: .month,
+                scheduleKind: .recurringMonthly,
+                category: categories[habit.categoryName]
+            )
+            context.insert(item)
+        }
+
         // Irregular income (the freelancer's invoices) plans as one monthly
         // line, since that's the only shape the budget can express.
         if let invoices = DemoScenarioLibrary.invoices(for: scenario) {
@@ -248,7 +262,8 @@ enum DemoDataService {
             months: months,
             now: now,
             calendar: calendar,
-            generator: &generator
+            generator: &generator,
+            habitSeed: scenario.seed ^ 0x4841_4249_5453
         )
         let rows = withWalletTopUps(plannedRows, plan: plan)
         let deltas = netDeltas(rows)
@@ -469,9 +484,14 @@ enum DemoDataService {
         months: Int,
         now: Date,
         calendar: Calendar,
-        generator: inout SeededGenerator
+        generator: inout SeededGenerator,
+        habitSeed: UInt64
     ) -> [PlannedRow] {
         var rows: [PlannedRow] = []
+        // Habits draw from their own generator, so adding them left every
+        // other row of an existing scenario exactly where it was.
+        var habitGenerator = SeededGenerator(seed: habitSeed)
+        let startOfToday = calendar.startOfDay(for: now)
         let currentMonthStart = calendar.date(from: calendar.dateComponents([.year, .month], from: now)) ?? now
 
         // Walk oldest month → this month. `months - 1` back, so `months` is the
@@ -596,6 +616,27 @@ enum DemoDataService {
                         destinationKey: spec.toKey
                     )
                 )
+            }
+
+            // Habits: every matching day before today, at about the same time.
+            for dayNumber in 1...daysInMonth {
+                guard let day = date(day: dayNumber), day < startOfToday else { continue }
+                let weekday = calendar.component(.weekday, from: day)
+                for habit in plan.habits where habit.weekdays.contains(weekday) {
+                    guard Double.random(in: 0..<1, using: &habitGenerator) < habit.chance else { continue }
+                    let offset = Int.random(in: -habit.spreadMinutes...habit.spreadMinutes, using: &habitGenerator)
+                    let moment = day.addingTimeInterval(Double((habit.hour * 60 + habit.minute + offset) * 60))
+                    rows.append(
+                        PlannedRow(
+                            date: moment,
+                            accountKey: habit.accountKey,
+                            kind: .expense,
+                            title: habit.title,
+                            amount: Decimal(Int.random(in: habit.amountRange, using: &habitGenerator)),
+                            categoryName: habit.categoryName
+                        )
+                    )
+                }
             }
         }
 
