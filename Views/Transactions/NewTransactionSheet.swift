@@ -152,6 +152,27 @@ struct NewTransactionSheet: View {
     @State private var isShowingApplePaySetup = false
     @AppStorage(ApplePayTip.enabledKey) private var isApplePayTipEnabled = true
 
+    // MARK: Smart logging (see `EntrySuggester`)
+
+    /// The recent ledger as plain values, fetched once on appear — a plain
+    /// new entry only. Matching on every keystroke reads this, not the store.
+    @State private var precedents: [EntryPrecedent] = []
+    /// The earlier entries with the title as typed, when there are some:
+    /// it filled the category and account, and offers its usual amount.
+    @State private var titleMatch: EntrySuggestion?
+    /// What the user usually logs around this time, for the chips on an
+    /// empty sheet. Worked out once, on appear.
+    @State private var likelyNow: [EntrySuggestion] = []
+    /// Fields the user picked by hand. A suggestion never overwrites one.
+    @State private var touchedFields: Set<SuggestedField> = []
+    /// The title a completion was just picked for, so the list doesn't
+    /// stay open offering longer titles under the one chosen.
+    @State private var completionsDismissedFor: String?
+    /// The currency a filled-in amount is in, held while a change of
+    /// account is pending: `onChange(of: sourceAccount)` runs after the fill
+    /// and would otherwise re-label the amount in the account's currency.
+    @State private var pendingAmountCurrency: String?
+
     /// - Parameters:
     ///   - transaction: an existing row to edit, or `nil` to add a new
     ///     one. In edit mode every form field is seeded from the row via
@@ -315,6 +336,11 @@ struct NewTransactionSheet: View {
                         }
                         kindPickerSection
                             .appearStagger(index: 0, visible: hasAppeared)
+                        if showsLikelyNow {
+                            LikelyNowChips(suggestions: likelyNow, look: { suggestionLook($0) }, onPick: { pickLikelyNow($0) })
+                                .appearStagger(index: 1, visible: hasAppeared)
+                                .transition(.opacity)
+                        }
 
                         if kind == .transfer {
                             transferSection
@@ -432,6 +458,9 @@ struct NewTransactionSheet: View {
             if editingTransaction == nil {
                 primeDefaults()
             }
+            if isPlainNewEntry {
+                loadPrecedents()
+            }
             // Slight delay so the spring entrance reads as motion rather
             // than a flash. The staggered modifier inside each section
             // then layers small offsets on top.
@@ -477,7 +506,21 @@ struct NewTransactionSheet: View {
         .onChange(of: budgetBaselineKey, initial: true) {
             refreshBudgetBaseline()
         }
+        // Matching the title waits for a pause in typing, so the category
+        // doesn't flicker through every prefix on the way to the word.
+        .task(id: "\(kind.rawValue)|\(title)") {
+            guard isPlainNewEntry, !precedents.isEmpty else { return }
+            try? await Task.sleep(for: .milliseconds(250))
+            guard !Task.isCancelled else { return }
+            applyTitleMatch()
+        }
         .onChange(of: sourceAccount) { old, new in
+            // A suggestion just filled the amount in its own currency.
+            if let pending = pendingAmountCurrency {
+                pendingAmountCurrency = nil
+                amountCurrencyCode = pending
+                return
+            }
             // A budget line's amount arrives in the line's own currency, so
             // the first account `primeDefaults` picks mustn't re-label it —
             // "$1,000 salary" silently becoming "₪1,000" is exactly the
@@ -596,6 +639,7 @@ struct NewTransactionSheet: View {
                 ForEach(selectableAccounts) { account in
                     Button {
                         sourceAccount = account
+                        touchedFields.insert(.account)
                     } label: {
                         Label {
                             Text(account.name)
@@ -644,7 +688,10 @@ struct NewTransactionSheet: View {
                     CategoryMenuContent(
                         categories: categories,
                         kinds: [transactionKind],
-                        onSelect: { category = $0 },
+                        onSelect: {
+                            category = $0
+                            touchedFields.insert(.category)
+                        },
                         onCreate: { isCreatingCategory = true }
                     )
                 }
@@ -654,7 +701,10 @@ struct NewTransactionSheet: View {
             // A category made here is selected straight away — making it was
             // the point.
             .sheet(isPresented: $isCreatingCategory) {
-                CategoryEditorSheet(fixedKind: kind.transactionKind) { category = $0 }
+                CategoryEditorSheet(fixedKind: kind.transactionKind) {
+                    category = $0
+                    touchedFields.insert(.category)
+                }
             }
         }
     }
@@ -674,6 +724,12 @@ struct NewTransactionSheet: View {
                         RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
                             .stroke(Theme.Colors.separator, lineWidth: 1)
                     )
+                let completions = titleCompletions
+                if !completions.isEmpty {
+                    TitleCompletionList(suggestions: completions, look: { suggestionLook($0) }, onPick: { pickCompletion($0) })
+                        .padding(.top, Theme.Spacing.xs)
+                        .transition(.opacity)
+                }
                 if kind != .transfer {
                     detailsDisclosure
                 }
@@ -839,6 +895,13 @@ struct NewTransactionSheet: View {
                 )
                 if kind == .expense {
                     budgetImpactIndicator
+                }
+            }
+            if let match = titleMatch, kind != .transfer,
+               amount != match.usualAmount || amountCurrencyCode != match.currencyCode {
+                UsualAmountChip(amount: match.usualAmount, currencyCode: match.currencyCode) {
+                    amount = match.usualAmount
+                    amountCurrencyCode = match.currencyCode
                 }
             }
             if let preview = conversionPreviewText {
@@ -1208,6 +1271,113 @@ struct NewTransactionSheet: View {
             accounts: selectableAccounts,
             categories: (try? modelContext.fetch(FetchDescriptor<Category>())) ?? []
         )
+    }
+
+    // MARK: - Smart logging
+
+    private enum SuggestedField { case category, account }
+
+    /// A new entry with nothing handed in: not an edit, a copy, a card
+    /// payment or a budget line, each of which arrives filled already. The
+    /// widget's income / expense buttons count as plain.
+    private var isPlainNewEntry: Bool {
+        editingTransaction == nil && budgetLink == nil && !isCopy && payment == nil
+    }
+
+    /// The chips show on an untouched sheet only; the moment the user starts
+    /// an entry of their own they'd just be in the way.
+    private var showsLikelyNow: Bool {
+        isPlainNewEntry && kind != .transfer && !likelyNow.isEmpty
+            && title.isEmpty && amount == 0 && touchedFields.isEmpty
+    }
+
+    private var titleCompletions: [EntrySuggestion] {
+        guard isPlainNewEntry, let transactionKind = kind.transactionKind,
+              title != completionsDismissedFor
+        else { return [] }
+        return EntrySuggester.completions(prefix: title, kind: transactionKind, in: precedents)
+    }
+
+    /// The recent rows (the same window the Apple Pay matcher reads), as
+    /// values. Category and account are prefetched: `EntryPrecedent` reads
+    /// both, and one fault per row would stall the sheet's opening.
+    private func loadPrecedents() {
+        var recent = FetchDescriptor<Transaction>(
+            predicate: #Predicate { $0.deletedAt == nil },
+            sortBy: [SortDescriptor(\.date, order: .reverse)]
+        )
+        recent.fetchLimit = PaymentPrefill.recentRowLimit
+        recent.relationshipKeyPathsForPrefetching = [\.category, \.account]
+        precedents = ((try? modelContext.fetch(recent)) ?? []).compactMap { EntryPrecedent($0) }
+        likelyNow = EntrySuggester.likelyNow(at: .now, in: precedents)
+    }
+
+    /// Fills the category and account from earlier entries with this title,
+    /// leaving alone whatever the user picked by hand. A title with no
+    /// history may still suggest its category by name ("שופרסל").
+    private func applyTitleMatch() {
+        guard let transactionKind = kind.transactionKind else {
+            titleMatch = nil
+            return
+        }
+        let match = EntrySuggester.match(title: title, kind: transactionKind, in: precedents)
+        titleMatch = match
+        if !touchedFields.contains(.category) {
+            if let match, let matched = liveCategory(match.categoryID, kind: transactionKind) {
+                category = matched
+            } else if match == nil, category == nil,
+                      let name = EntrySuggester.guessedCategoryName(forTitle: title, kind: transactionKind) {
+                category = categories.first { $0.kind == transactionKind && $0.name == name }
+            }
+        }
+        if !touchedFields.contains(.account), let match, let account = liveAccount(match.accountID) {
+            sourceAccount = account
+        }
+    }
+
+    /// A completion picked: its title, then the same fill as typing it.
+    private func pickCompletion(_ suggestion: EntrySuggestion) {
+        title = suggestion.title
+        completionsDismissedFor = suggestion.title
+        applyTitleMatch()
+    }
+
+    /// A "likely now" chip: the whole entry, amount included. Choosing the
+    /// chip is choosing that entry, so it overrides anything prefilled.
+    private func pickLikelyNow(_ suggestion: EntrySuggestion) {
+        kind = SheetKind(suggestion.kind)
+        title = suggestion.title
+        completionsDismissedFor = suggestion.title
+        titleMatch = suggestion
+        if let matched = liveCategory(suggestion.categoryID, kind: suggestion.kind) {
+            category = matched
+        }
+        if let account = liveAccount(suggestion.accountID),
+           account.persistentModelID != sourceAccount?.persistentModelID {
+            pendingAmountCurrency = suggestion.currencyCode
+            sourceAccount = account
+        }
+        amount = suggestion.usualAmount
+        amountCurrencyCode = suggestion.currencyCode
+    }
+
+    private func liveCategory(_ id: PersistentIdentifier?, kind: TransactionKind) -> Category? {
+        guard let id else { return nil }
+        return categories.first { $0.persistentModelID == id && $0.kind == kind }
+    }
+
+    /// Only an account the sheet could offer: not deleted, and one an income
+    /// or expense can be booked in.
+    private func liveAccount(_ id: PersistentIdentifier?) -> Account? {
+        guard let id else { return nil }
+        return selectableAccounts.first { $0.persistentModelID == id }
+    }
+
+    private func suggestionLook(_ suggestion: EntrySuggestion) -> EntrySuggestionLook {
+        guard let category = liveCategory(suggestion.categoryID, kind: suggestion.kind) else {
+            return EntrySuggestionLook()
+        }
+        return EntrySuggestionLook(symbolName: category.symbolName, colorHex: category.colorHex)
     }
 
     /// Done with this sheet: in a queue of payments, on to the next one;

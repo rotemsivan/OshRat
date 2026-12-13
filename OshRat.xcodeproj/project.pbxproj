@@ -133,6 +133,9 @@
 		5EDEP00700000000000000C1 /* DepositLadder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EDEP00700000000000000F1 /* DepositLadder.swift */; };
 		5EDEP00700000000000000C2 /* DepositLadder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EDEP00700000000000000F1 /* DepositLadder.swift */; };
 		5EDLROUT01000000000000B1 /* DeepLinkRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EDLROUT01000000000000F1 /* DeepLinkRouter.swift */; };
+		5EENTSGV01000000000000B1 /* EntrySuggestionViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EENTSGV01000000000000F1 /* EntrySuggestionViews.swift */; };
+		5EENTSUG01000000000000B1 /* EntrySuggester.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EENTSUG01000000000000F1 /* EntrySuggester.swift */; };
+		5EENTSUG01000000000000C1 /* EntrySuggester.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EENTSUG01000000000000F1 /* EntrySuggester.swift */; };
 		5EEXP00100000000000000B1 /* TransactionExport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EEXP00100000000000000F1 /* TransactionExport.swift */; };
 		5EEXP00100000000000000B2 /* TransactionExport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EEXP00100000000000000F1 /* TransactionExport.swift */; };
 		5EEXP00100000000000000B3 /* TransactionExport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EEXP00100000000000000F1 /* TransactionExport.swift */; };
@@ -420,6 +423,8 @@
 		5EDEP00600000000000000F1 /* DepositTranche.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DepositTranche.swift; sourceTree = "<group>"; };
 		5EDEP00700000000000000F1 /* DepositLadder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DepositLadder.swift; sourceTree = "<group>"; };
 		5EDLROUT01000000000000F1 /* DeepLinkRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeepLinkRouter.swift; sourceTree = "<group>"; };
+		5EENTSGV01000000000000F1 /* EntrySuggestionViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EntrySuggestionViews.swift; sourceTree = "<group>"; };
+		5EENTSUG01000000000000F1 /* EntrySuggester.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EntrySuggester.swift; sourceTree = "<group>"; };
 		5EEXP00100000000000000F1 /* TransactionExport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionExport.swift; sourceTree = "<group>"; };
 		5EEXP00200000000000000F1 /* ZipArchiveWriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZipArchiveWriter.swift; sourceTree = "<group>"; };
 		5EEXP00300000000000000F1 /* XLSXWriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XLSXWriter.swift; sourceTree = "<group>"; };
@@ -718,6 +723,7 @@
 				5EPLSPND01000000000000F1 /* PlannedSpend.swift */,
 				5EBMCOMM01000000000000F1 /* BudgetMonthCommitment.swift */,
 				5EMRCHNT01000000000000F1 /* MerchantCategoryHints.swift */,
+				5EENTSUG01000000000000F1 /* EntrySuggester.swift */,
 				5EMFLOWS01000000000000F1 /* MoneyFlowSeries.swift */,
 				5EINS00200000000000000F1 /* CategoryBudgetBreakdown.swift */,
 				5E31E5432FD16B6D00FF83C8 /* BudgetItem.swift */,
@@ -772,6 +778,7 @@
 				5E78E4DE2FDA033E00867892 /* NewTransactionSheet.swift */,
 				5EPENDBN01000000000000F1 /* PendingPaymentsBanner.swift */,
 				5EPENDLR01000000000000F1 /* PendingPaymentsListRow.swift */,
+				5EENTSGV01000000000000F1 /* EntrySuggestionViews.swift */,
 				5EPAYQUE01000000000000F1 /* PaymentQueueSheet.swift */,
 				5ECC1F6D2FDDC729006BAC51 /* TransactionsListView.swift */,
 				5EFACE0100000000000000F2 /* TransactionInsights.swift */,
@@ -1255,6 +1262,8 @@
 				5EPLSPND01000000000000B1 /* PlannedSpend.swift in Sources */,
 				5EBMCOMM01000000000000B1 /* BudgetMonthCommitment.swift in Sources */,
 				5EMRCHNT01000000000000B1 /* MerchantCategoryHints.swift in Sources */,
+				5EENTSUG01000000000000B1 /* EntrySuggester.swift in Sources */,
+				5EENTSGV01000000000000B1 /* EntrySuggestionViews.swift in Sources */,
 				5EMFLOWS01000000000000B1 /* MoneyFlowSeries.swift in Sources */,
 				5EMFLOWV01000000000000B1 /* MoneyFlowStationView.swift in Sources */,
 				5EMFLOWC01000000000000B1 /* MoneyFlowChart.swift in Sources */,
@@ -1402,6 +1411,7 @@
 				5EPAYLOG01000000000000C1 /* PaymentLogger.swift in Sources */,
 				5EPLSPND01000000000000C1 /* PlannedSpend.swift in Sources */,
 				5EMRCHNT01000000000000C1 /* MerchantCategoryHints.swift in Sources */,
+				5EENTSUG01000000000000C1 /* EntrySuggester.swift in Sources */,
 				5EMFLOWS01000000000000C1 /* MoneyFlowSeries.swift in Sources */,
 				5EINS00200000000000000C1 /* CategoryBudgetBreakdown.swift in Sources */,
 				5EGAM00100000000000000C1 /* XPRules.swift in Sources */,
