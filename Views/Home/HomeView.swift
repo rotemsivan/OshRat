@@ -526,8 +526,13 @@ struct HomeView: View {
             guard !Task.isCancelled, !isBlockingWhatsNew else { return }
             whatsNewRelease = release
         }
-        .sheet(item: $whatsNewRelease, onDismiss: { WhatsNew.markSeen() }) { release in
+        // Seen once it's really on screen, not in `onDismiss`: closing the
+        // sheet frees the gate above at once, while `onDismiss` waits for the
+        // closing animation, so the gate read "not seen" and showed the sheet
+        // a second time.
+        .sheet(item: $whatsNewRelease) { release in
             WhatsNewSheet(release: release)
+                .onAppear { WhatsNew.markSeen() }
         }
         // Refresh once per dashboard appearance. The service itself
         // gates on cache freshness, so this is cheap when the cache
