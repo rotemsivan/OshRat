@@ -118,12 +118,21 @@ final class PersistentStore {
     /// Apple's documented pattern for SwiftData: a throwaway
     /// `NSPersistentCloudKitContainer` over the same model, on a separate
     /// scratch store so the real data is never touched. Run it by launching
-    /// with `-initCloudKitSchema` from Xcode (a launch argument can't reach an
-    /// installed App Store build), with the build configuration whose
-    /// container should get the schema — Release for `iCloud.com.oshrat.app`
-    /// — on a device signed into iCloud. The console says how it went.
+    /// with `-initCloudKitSchema <container>` (a launch argument can't reach an
+    /// installed App Store build) on a device signed into iCloud. The console
+    /// says how it went.
+    ///
+    /// The container can be named because the entitlements list both: the
+    /// **dev** app, installed beside the App Store one, can set up
+    /// `iCloud.com.oshrat.app` without replacing the real app on the phone.
+    /// With no name it's this build's own container.
     private static func initializeCloudKitSchema() {
-        guard let containerID = cloudKitContainerID,
+        let arguments = CommandLine.arguments
+        let named = arguments.firstIndex(of: "-initCloudKitSchema")
+            .map { arguments.index(after: $0) }
+            .flatMap { arguments.indices.contains($0) ? arguments[$0] : nil }
+            .flatMap { $0.hasPrefix("iCloud.") ? $0 : nil }
+        guard let containerID = named ?? cloudKitContainerID,
               let model = NSManagedObjectModel.makeManagedObjectModel(for: OshRatSchema.models)
         else {
             print("CloudKit schema: no container configured, or the model couldn't be built.")
