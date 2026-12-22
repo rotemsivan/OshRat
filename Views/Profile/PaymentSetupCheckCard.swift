@@ -101,7 +101,7 @@ struct PaymentSetupCheckCard: View {
                 .font(Theme.Typography.bodySmall)
                 .foregroundStyle(Theme.Colors.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
-            Text("שילמתם ושום דבר לא הגיע? בדקו שבשלב 3 הופעלה **הפעלה כשהמכשיר נעול**, ושהאוטומציה פעילה ברשימת האוטומציות באפליקציית קיצורים.")
+            Text("שילמתם ושום דבר לא הגיע? בדקו שבשלב 3 הופעלה **הפעלה כשהמכשיר נעול**, ש־**Confirm\u{00A0}Before\u{00A0}Run** כבוי, ושהאוטומציה פעילה ברשימת האוטומציות באפליקציית קיצורים.")
                 .font(Theme.Typography.caption)
                 .foregroundStyle(Theme.Colors.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -308,7 +308,7 @@ private struct PaymentDeliveryLogSection: View {
     @State private var isExpanded = false
     @State private var entries: [PaymentInbox.LogEntry] = []
 
-    private static let visibleCount = 20
+    private static let visibleCount = 40
 
     var body: some View {
         DisclosureGroup(isExpanded: $isExpanded) {
@@ -372,8 +372,12 @@ private struct PaymentDeliveryLogRow: View {
 
     private var eventTitle: String {
         switch entry.event {
+        case "launched": String(localized: "iOS הפעילה את הפעולה ברקע")
+        case "started": String(localized: "הרישום התחיל")
         case "queued": String(localized: "תשלום נשמר")
         case "parked-empty": String(localized: "הגיע בלי פרטים · ממתין ברשימה")
+        case "parked-duplicate": String(localized: "הגיע בלי פרטים · אולי כפול")
+        // Written by builds up to 1.3.1, which dropped these.
         case "ignored-duplicate": String(localized: "הפעלה כפולה · לא נשמר")
         case "notification-posted": String(localized: "התראה נשלחה")
         case "notification-notAllowed": String(localized: "ההתראות כבויות")
@@ -381,6 +385,8 @@ private struct PaymentDeliveryLogRow: View {
         case "claimed": String(localized: "הוצג לרישום")
         case "finished": String(localized: "נרשם או בוטל")
         case "released": String(localized: "הוחזר לתור")
+        case "batch-taken": String(localized: "נלקח ל״רישום כולם״")
+        case "batch-returned": String(localized: "חסרים פרטים · הוחזר לתור")
         case "skipped": String(localized: "דילוג")
         case "expired": String(localized: "פג תוקף")
         case "error": String(localized: "שגיאה")

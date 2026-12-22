@@ -1410,7 +1410,13 @@ struct NewTransactionSheet: View {
         }
         paymentRouter.putBack(incomplete)
         logged.forEach { PaymentNotifier.clear($0) }
-        try? modelContext.save()
+        do {
+            try modelContext.save()
+        } catch {
+            // The rows are still in the context, so a later save may bring
+            // them in; the log is how anyone would know this one failed.
+            PaymentInbox.log(.failure("batch save: \(error.localizedDescription)"))
+        }
         queueStep?.onLoggedOthers(logged.count)
         for _ in logged {
             ProgressService.recordTransactionLogged(in: modelContext)
@@ -1711,6 +1717,16 @@ private struct PaymentSourceBanner: View {
     }
 
     private var message: String {
+        // Parked on arrival: the setup is known to work, so this one simply
+        // came without details. The time is the only clue to which it was.
+        if !payment.hasPaymentDetails, payment.isSkipped {
+            let time = payment.receivedAt.formatted(
+                .dateTime.day().month().hour().minute().locale(Locale(identifier: "he_IL"))
+            )
+            return payment.possibleDuplicate == true
+                ? String(localized: "הגיע בלי פרטים (\(time)), סמוך לתשלום אחר. אם זה אותו תשלום — בטלו; אם לא — השלימו את הפרטים.")
+                : String(localized: "הגיע בלי פרטים (\(time)). אם שילמתם אז — השלימו סכום ובית עסק; אם לא — בטלו.")
+        }
         guard payment.receivedAnything else {
             return String(localized: "התשלום הגיע בלי פרטים — ודאו שכל שדה בפעולה ״רישום תשלום״ מחובר למשתנה ״עסקה״ (Transaction).")
         }

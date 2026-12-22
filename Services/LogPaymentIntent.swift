@@ -85,11 +85,17 @@ struct LogPaymentIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
+        // First of all, so a run iOS cuts off (a cold start that took too
+        // long) still leaves a line; without it such a run looks exactly
+        // like an automation that never fired.
+        let paymentID = UUID()
+        PaymentInbox.log(.started(paymentID))
         // The number field wins; the text one is read only when the number
         // brought nothing (an automation from before the number field).
         let number = PaymentPrefill.amount(fromNumber: amountValue)
         let parsed = number == nil ? PaymentPrefill.parseAmount(amount) : nil
         let payment = PaymentPrefill(
+            id: paymentID,
             amount: number ?? parsed?.amount,
             currencyCode: parsed?.currencyCode,
             merchant: merchant,
@@ -118,15 +124,14 @@ struct LogPaymentIntent: AppIntent {
             throw LogPaymentError.notSaved
         }
         switch delivery {
-        case .ignoredDuplicate, .parkedEmpty:
-            // Nothing to announce. A repeat run of a tap that already arrived
-            // is dropped; an empty one waits quietly in the transactions list
-            // (see `PaymentInbox.deliver`).
+        case .parkedDuplicate, .parkedEmpty:
+            // Nothing to announce: an empty payment waits quietly in the
+            // transactions list (see `PaymentInbox.deliver`).
             return .result()
-        case .queued(let replaced):
-            if !replaced.isEmpty {
+        case .queued(let parked):
+            if !parked.isEmpty {
                 UNUserNotificationCenter.current()
-                    .removeDeliveredNotifications(withIdentifiers: replaced.map(\.uuidString))
+                    .removeDeliveredNotifications(withIdentifiers: parked.map(\.uuidString))
             }
         }
         // The payment is saved either way. If its notification can't be

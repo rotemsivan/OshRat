@@ -41,10 +41,10 @@ enum PaymentInbox {
     /// "the setup works, this tap just had nothing to say" (`deliver`).
     static let emptyAfterDetailedWindow: TimeInterval = 30 * 24 * 60 * 60
 
-    /// How soon after a detailed delivery an empty one is taken as the same
-    /// tap firing twice. Inside it, the empty one doesn't replace the
-    /// detailed one as `lastReceived`, so the setup check doesn't flip to
-    /// "nothing arrived" over a duplicate.
+    /// How close to a detailed delivery an empty one is marked as possibly
+    /// the same tap firing twice (`PaymentPrefill.possibleDuplicate`). Inside
+    /// it, the empty one doesn't replace the detailed one as `lastReceived`,
+    /// so the setup check doesn't flip to "nothing arrived" over a duplicate.
     static let duplicateWindow: TimeInterval = 10 * 60
 
     /// This variant's App Group, from Info.plist. `nil` only if the key is
@@ -118,14 +118,16 @@ enum PaymentInbox {
     /// What `deliver` did with a payment.
     enum Delivery: Equatable {
         /// Queued: it comes up for logging and deserves a notification.
-        /// `replaced` are empty payments from the same tap that arrived just
-        /// before it and were removed, whose notifications should go too.
-        case queued(replaced: [UUID])
+        /// `parked` are empty payments that arrived just before it, now
+        /// marked as possible duplicates and parked, whose notifications
+        /// should go.
+        case queued(parked: [UUID])
         /// An empty payment, kept but parked (see `deliver`): it waits in the
         /// transactions list's "N תשלומים ממתינים" without a notification.
         case parkedEmpty
-        /// The same tap's repeat run, right after a detailed one: dropped.
-        case ignoredDuplicate
+        /// An empty payment right after a detailed one: parked too, marked as
+        /// possibly the same tap's repeat run.
+        case parkedDuplicate
     }
 
     /// A payment the automation just delivered. Throws if it couldn't be
@@ -133,18 +135,17 @@ enum PaymentInbox {
     /// with nothing behind it.
     ///
     /// A payment **with details** (an amount or a merchant) is queued, and
-    /// replaces any empty run of the same tap that got here first.
+    /// any empty one that got here just before it is marked and parked.
     ///
     /// An **empty** one, once the setup is known to work (a detailed payment
-    /// arrived in the last `emptyAfterDetailedWindow`):
-    /// - within `duplicateWindow` of a detailed one, it's that tap running
-    ///   twice, and it's dropped;
-    /// - otherwise it's **parked**: queued as skipped, with no notification,
-    ///   for `PaymentPrefill.emptyFreshness`. Wallet sometimes hands over a
-    ///   real payment with no amount and no merchant (Apple forums, thread
-    ///   797233), and dropping those is how payments went missing. Parked,
-    ///   it can still be filled in by hand from the transactions list, and
-    ///   a transit tap just expires. A detailed run arriving later replaces it.
+    /// arrived in the last `emptyAfterDetailedWindow`), is **parked**: queued
+    /// as skipped, with no notification, to be filled in by hand from the
+    /// transactions list. Wallet sometimes hands over a real payment with no
+    /// amount and no merchant (Apple forums, thread 797233), so an empty one
+    /// is never dropped. Within `duplicateWindow` of a detailed one it's
+    /// probably that tap running twice, but two quick purchases look the
+    /// same from here, so it's only marked (`possibleDuplicate`) and expires
+    /// sooner.
     ///
     /// Before the first detailed payment, an empty one is queued with a
     /// notification: it's how a setup slip is noticed.
@@ -161,33 +162,39 @@ enum PaymentInbox {
             try append(payment)
             try? write(payment, to: lastDetailedFile)
             try? write(payment, to: lastReceivedFile)
-            // The same tap's empty run, if it got here first — unless it's on
-            // screen right now.
-            var replaced: [UUID] = []
+            // Maybe the same tap's empty run, if it got here first — unless
+            // it's on screen right now.
+            var parked: [UUID] = []
             update { queue in
-                let duplicates = queue.filter {
-                    $0.id != payment.id && !$0.hasPaymentDetails && !$0.isClaimed
-                        && abs($0.receivedAt.timeIntervalSince(payment.receivedAt)) <= duplicateWindow
+                for index in queue.indices {
+                    let other = queue[index]
+                    guard other.id != payment.id, !other.hasPaymentDetails, !other.isClaimed,
+                          other.possibleDuplicate != true,
+                          abs(other.receivedAt.timeIntervalSince(payment.receivedAt)) <= duplicateWindow
+                    else { continue }
+                    queue[index].possibleDuplicate = true
+                    queue[index].skippedAt = other.skippedAt ?? payment.receivedAt
+                    parked.append(other.id)
                 }
-                replaced = duplicates.map(\.id)
-                queue.removeAll { replaced.contains($0.id) }
             }
-            return .queued(replaced: replaced)
+            return .queued(parked: parked)
         }
         let sinceDetailed = lastDetailed().map { payment.receivedAt.timeIntervalSince($0.receivedAt) }
         if let sinceDetailed, sinceDetailed < emptyAfterDetailedWindow {
-            if abs(sinceDetailed) <= duplicateWindow {
-                return .ignoredDuplicate
-            }
             var parked = payment
             parked.skippedAt = payment.receivedAt
+            if abs(sinceDetailed) <= duplicateWindow {
+                parked.possibleDuplicate = true
+                try append(parked)
+                return .parkedDuplicate
+            }
             try append(parked)
             try? write(payment, to: lastReceivedFile)
             return .parkedEmpty
         }
         try append(payment)
         try? write(payment, to: lastReceivedFile)
-        return .queued(replaced: [])
+        return .queued(parked: [])
     }
 
     /// Adds a payment to the queue as a file of its own, touching no other.
@@ -312,8 +319,8 @@ enum PaymentInbox {
 /// can at worst lose a line, which a diagnostic log can afford.
 extension PaymentInbox {
     fileprivate static let deliveryLogFile = "deliveries.jsonl"
-    private static let logLimit = 200
-    private static let logTrimTo = 100
+    private static let logLimit = 400
+    private static let logTrimTo = 200
 
     /// One line of the log.
     struct LogEntry: Codable, Identifiable, Equatable {
@@ -333,6 +340,12 @@ extension PaymentInbox {
     }
 
     enum LogEvent {
+        /// iOS started the extension's process. It may do so for other
+        /// reasons than a payment, so on its own this proves only a launch.
+        case launched
+        /// The action began, before it did anything else. One of these with
+        /// no delivery after it is a run iOS cut off.
+        case started(UUID)
         case delivered(PaymentPrefill, Delivery)
         case notification(PaymentPrefill, String)
         case app(String, PaymentPrefill)
@@ -343,17 +356,22 @@ extension PaymentInbox {
         let process = (Bundle.main.bundleIdentifier ?? "").hasSuffix(".intents") ? "extension" : "app"
         var entry = LogEntry(date: .now, process: process, event: "")
         switch event {
+        case .launched:
+            entry.event = "launched"
+        case let .started(paymentID):
+            entry.event = "started"
+            entry.paymentID = paymentID
         case let .delivered(payment, delivery):
             entry.amount = payment.arrived(.amount)
             entry.merchant = payment.arrived(.merchant)
             entry.card = payment.arrived(.card)
             entry.paymentID = payment.id
             switch delivery {
-            case .queued(let replaced):
+            case .queued(let parked):
                 entry.event = "queued"
-                if !replaced.isEmpty { entry.note = "replaced \(replaced.count) empty" }
+                if !parked.isEmpty { entry.note = "parked \(parked.count) empty" }
             case .parkedEmpty: entry.event = "parked-empty"
-            case .ignoredDuplicate: entry.event = "ignored-duplicate"
+            case .parkedDuplicate: entry.event = "parked-duplicate"
             }
         case let .notification(payment, result):
             entry.event = "notification-\(result)"

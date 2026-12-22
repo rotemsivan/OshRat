@@ -20,6 +20,9 @@ import Observation
 ///   the app with a payment up can't lose it;
 /// - **skipped** ("דילוג") — parked until the user asks for them again from
 ///   the transactions list (`requestReview`), which puts them back in line.
+///   An **empty** payment is parked on arrival and stays parked: a review
+///   shows it, but closing the sheet leaves it in the list instead of
+///   letting it come up by itself as a blank sheet.
 ///
 /// This object is the app's **observable view** of `PaymentInbox`: `queue`
 /// mirrors the stored queue, every change goes through `PaymentInbox.update`
@@ -54,12 +57,16 @@ final class IncomingPaymentRouter {
     /// `apply` or `reload` — happens to mirror it first.
     @ObservationIgnored private var seenIDs: Set<UUID> = []
 
+    /// Parked empty payments the user asked to see (`requestReview`), up next
+    /// until that review ends. In memory only: on disk they stay parked.
+    private var reviewedEmptyIDs: Set<UUID> = []
+
     /// The payment `HomeView` will show next, if any: the oldest one not
     /// skipped.
-    var pending: PaymentPrefill? { queue.first { $0.isUpNext } }
+    var pending: PaymentPrefill? { queue.first(where: { isUpNext($0) }) }
 
     /// How many payments are up next behind the one on screen.
-    var waitingCount: Int { queue.count(where: { $0.isUpNext }) }
+    var waitingCount: Int { queue.count(where: { isUpNext($0) }) }
 
     /// Every payment still waiting to be logged, skipped ones included — the
     /// transactions list's "N תשלומים ממתינים". The one on screen isn't
@@ -101,7 +108,7 @@ final class IncomingPaymentRouter {
         removeExpired(now: now)
         var claimed: PaymentPrefill?
         apply { queue in
-            guard let index = queue.firstIndex(where: { $0.isUpNext }) else { return }
+            guard let index = queue.firstIndex(where: { isUpNext($0) }) else { return }
             queue[index].presentedAt = now
             claimed = queue[index]
         }
@@ -116,7 +123,9 @@ final class IncomingPaymentRouter {
     }
 
     /// Back in line, unseen: the sheet was swiped away, or never appeared.
+    /// That ends a review, so empty payments are simply parked again.
     func release(_ payment: PaymentPrefill) {
+        reviewedEmptyIDs = []
         apply { queue in
             if let index = queue.firstIndex(where: { $0.id == payment.id }) {
                 queue[index].presentedAt = nil
@@ -128,11 +137,15 @@ final class IncomingPaymentRouter {
     /// Every claim back in line. For when nothing is on screen but a claim is
     /// left: a presentation iOS dropped.
     func releaseAll() {
+        reviewedEmptyIDs = []
+        var released: [PaymentPrefill] = []
         apply { queue in
             for index in queue.indices where queue[index].isClaimed {
                 queue[index].presentedAt = nil
+                released.append(queue[index])
             }
         }
+        released.forEach { PaymentInbox.log(.app("released", $0)) }
     }
 
     /// Hands over the oldest payment that's up next and removes it, dropping
@@ -142,7 +155,7 @@ final class IncomingPaymentRouter {
         removeExpired(now: now)
         var taken: PaymentPrefill?
         apply { queue in
-            guard let index = queue.firstIndex(where: { $0.isUpNext }) else { return }
+            guard let index = queue.firstIndex(where: { isUpNext($0) }) else { return }
             taken = queue.remove(at: index)
         }
         return taken
@@ -155,9 +168,12 @@ final class IncomingPaymentRouter {
         removeExpired(now: now)
         var upNext: [PaymentPrefill] = []
         apply { queue in
-            upNext = queue.filter { $0.isUpNext }
-            queue.removeAll { $0.isUpNext }
+            upNext = queue.filter { isUpNext($0) }
+            queue.removeAll(where: { isUpNext($0) })
         }
+        // Here, not in the sheet: whoever takes payments off the disk leaves
+        // a line for each, so none can leave the queue without a trace.
+        upNext.forEach { PaymentInbox.log(.app("batch-taken", $0)) }
         return upNext
     }
 
@@ -166,6 +182,7 @@ final class IncomingPaymentRouter {
     func putBack(_ payments: [PaymentPrefill]) {
         guard !payments.isEmpty else { return }
         apply { $0.insert(contentsOf: payments, at: 0) }
+        payments.forEach { PaymentInbox.log(.app("batch-returned", $0)) }
     }
 
     /// Parks a payment for later ("דילוג"): it keeps waiting, but doesn't come
@@ -174,6 +191,7 @@ final class IncomingPaymentRouter {
         var parked = payment
         parked.skippedAt = now
         parked.presentedAt = nil
+        reviewedEmptyIDs.remove(payment.id)
         apply { queue in
             // It may still be on disk (claimed) or already gone (taken).
             queue.removeAll { $0.id == payment.id }
@@ -183,12 +201,16 @@ final class IncomingPaymentRouter {
     }
 
     /// The transactions list's "N ממתינים" row: every skipped payment back in
-    /// line, and the line brought up.
+    /// line, and the line brought up. Empty ones join it for this review
+    /// only.
     func requestReview() {
         removeExpired()
         apply { queue in
-            for index in queue.indices { queue[index].skippedAt = nil }
+            for index in queue.indices where queue[index].hasPaymentDetails {
+                queue[index].skippedAt = nil
+            }
         }
+        reviewedEmptyIDs = Set(queue.filter { !$0.hasPaymentDetails }.map(\.id))
         presentationRequests += 1
     }
 
@@ -215,6 +237,12 @@ final class IncomingPaymentRouter {
     }
 
     // MARK: - Private
+
+    /// Comes up by itself: not on screen already, and neither parked nor (for
+    /// a parked empty one) left out of the review under way.
+    private func isUpNext(_ payment: PaymentPrefill) -> Bool {
+        !payment.isClaimed && (!payment.isSkipped || reviewedEmptyIDs.contains(payment.id))
+    }
 
     /// Every change: re-read, change, write back — then mirror what was
     /// written. Never a write of the copy in memory, which could erase a
@@ -248,9 +276,4 @@ final class IncomingPaymentRouter {
             .deliverImmediately
         )
     }
-}
-
-private extension PaymentPrefill {
-    /// Comes up by itself: neither parked nor already on screen.
-    var isUpNext: Bool { !isSkipped && !isClaimed }
 }

@@ -102,12 +102,15 @@ struct ApplePaySetupView: View {
     /// Amount tied there, and that binding is what crashes Shortcuts on a
     /// payment with no amount (see `LogPaymentIntent.amount`).
     ///
+    /// Step 3 also has Confirm Before Run turned off: with it on, iOS waits
+    /// for a tap that nobody gives on a locked phone at the till.
+    ///
     /// `PaymentSetupCheckCard` cites 3 (running when locked), 5 (the amount)
     /// and 6 (merchant and card) by number.
     static let stepTexts: [LocalizedStringKey] = [
         "פתחו את **קיצורים**, הקישו על החץ חזרה ובחרו **אוטומציה** (Automation).",
         "הקישו **+** ובחרו **ארנק** (Wallet). נפתח קיצור חדש, ובראשו השורה **When\u{00A0}…\u{00A0}is\u{00A0}tapped**.",
-        "הקישו על הכרטיסים שבשורה ובחרו את שלכם, או **Any\u{00A0}Card**. אחר כך הקישו **ⓘ** בסרגל התחתון ← **פרטיות** (Privacy) והפעילו **הפעלה כשהמכשיר נעול** (Allow\u{00A0}Running\u{00A0}When\u{00A0}Locked).",
+        "הקישו על הכרטיסים שבשורה ובחרו את שלכם, או **Any\u{00A0}Card**. אחר כך הקישו **ⓘ** בסרגל התחתון ← **פרטיות** (Privacy) והפעילו **הפעלה כשהמכשיר נעול** (Allow\u{00A0}Running\u{00A0}When\u{00A0}Locked). ודאו גם ש־**Confirm\u{00A0}Before\u{00A0}Run** כבוי — אחרת כל תשלום יחכה לאישור שלכם.",
         "בשורת החיפוש שבתחתית המסך חפשו **רישום תשלום** והקישו עליה.",
         "בפעולה, הקישו על המילה **סכום** ובחרו את המשתנה **עסקה** (Transaction). הקישו על **עסקה** שנכנס ובחרו **סכום** (Amount).",
         "עשו אותו דבר ב**בית עסק** (בחרו Merchant) וב**כרטיס** (בחרו Card\u{00A0}or\u{00A0}Pass). אם הגדרתם בעבר, פתחו את החץ שבפעולה וודאו ש**סכום (שדה ישן)** ריק.",

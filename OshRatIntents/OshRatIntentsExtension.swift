@@ -9,4 +9,10 @@ import ExtensionFoundation
 /// (see `LogPaymentIntent`); this target also compiles `PaymentPrefill`,
 /// `PaymentInbox` and `PaymentNotification`, and nothing else.
 @main
-struct OshRatIntentsExtension: AppIntentsExtension {}
+struct OshRatIntentsExtension: AppIntentsExtension {
+    /// Logged so the delivery log can tell "iOS never started us" from "we
+    /// started, but the action was never reached".
+    init() {
+        PaymentInbox.log(.launched)
+    }
+}

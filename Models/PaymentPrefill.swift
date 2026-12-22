@@ -50,6 +50,13 @@ struct PaymentPrefill: Identifiable, Equatable, Codable {
     /// Optional, so older payments decode.
     var presentedAt: Date? = nil
 
+    /// Set on an empty payment that arrived within
+    /// `PaymentInbox.duplicateWindow` of a detailed one: probably the same
+    /// tap running twice, but possibly a second purchase Wallet sent no
+    /// details for, so it's marked rather than deleted. Optional, so older
+    /// payments decode.
+    var possibleDuplicate: Bool? = nil
+
     var isSkipped: Bool { skippedAt != nil }
     var isClaimed: Bool { presentedAt != nil }
 
@@ -59,14 +66,14 @@ struct PaymentPrefill: Identifiable, Equatable, Codable {
     /// enough that the list doesn't collect a month of stale coffees.
     static let freshness: TimeInterval = 7 * 24 * 60 * 60
 
-    /// How long an empty payment that was parked on arrival waits
-    /// (`PaymentInbox.deliver`). A day: long enough to fill in a real payment
-    /// that Wallet handed over with no details, short enough that daily
-    /// transit taps don't pile up.
-    static let emptyFreshness: TimeInterval = 24 * 60 * 60
+    /// How long an empty payment marked `possibleDuplicate` waits. A day:
+    /// it's most likely nothing, so it shouldn't linger in the list. Any
+    /// other empty payment waits the full week, like the list's row says.
+    static let duplicateFreshness: TimeInterval = 24 * 60 * 60
 
     func isFresh(at now: Date = .now) -> Bool {
-        let limit = hasPaymentDetails || !isSkipped ? Self.freshness : Self.emptyFreshness
+        let isLikelyNothing = possibleDuplicate == true && !hasPaymentDetails
+        let limit = isLikelyNothing ? Self.duplicateFreshness : Self.freshness
         return now.timeIntervalSince(receivedAt) <= limit
     }
 
